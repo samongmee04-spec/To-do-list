@@ -1,176 +1,176 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f4ecdc">
-<title>ฟาร์มปลาโปรเจกต์ของฉัน</title>
+<meta name="theme-color" content="#060607">
+<title>Monster Farm</title>
 <style>
-* { box-sizing: border-box; }
-body { margin:0; background:#f4ecdc; color:#3b3229; font-family:'Nunito','Anuphan',system-ui,sans-serif; -webkit-tap-highlight-color:transparent; user-select:none; }
-header { display:flex; align-items:center; gap:10px; padding:12px 14px; position:sticky; top:0; z-index:5; background:#f4ecdc; border-bottom:2px solid #d9cbb0; }
-header h1 { font-size:16px; margin:0; letter-spacing:.5px; flex:1; }
-header a.back, button.ghost { color:#3b3229; text-decoration:none; font-weight:800; background:#e7dac2; border:0; padding:6px 10px; border-radius:10px; cursor:pointer; font:inherit; }
-nav { display:flex; gap:6px; padding:8px 14px; }
-nav button { flex:1; padding:8px 0; border:0; border-radius:10px; background:#e7dac2; color:#6b5b48; font-weight:800; cursor:pointer; font:inherit; }
-nav button.on { background:#3b3229; color:#f4ecdc; }
-main { padding:8px 12px 40px; }
-.banner { background:#f3d9a4; color:#6b4a12; font-size:12px; padding:8px 10px; border-radius:10px; margin-bottom:10px; display:none; }
-.banner.show { display:block; }
-.hint { font-size:12px; color:#7a6a55; margin:0 2px 10px; }
+:root{--bg:#0d0d10;--panel:#17171c;--line:#2c2c34;--white:#f4f4f6;--gray:#9b9ba6;--red:#e0353a;--black:#060607}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--white);font-family:'Sarabun','Noto Sans Thai',system-ui,sans-serif;
+  display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));
+  background:var(--black);border-bottom:3px solid var(--red)}
+header h1{font-size:16px;margin:0;flex:1;letter-spacing:2px;text-transform:uppercase}
+.iconbtn{background:var(--panel);color:var(--white);border:2px solid var(--line);border-radius:8px;width:38px;height:38px;
+  font-size:18px;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center}
+nav{display:flex;gap:8px;padding:8px 14px;background:var(--black)}
+nav button{flex:1;padding:10px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--gray);
+  font-weight:700;font-size:15px;cursor:pointer}
+nav button.on{background:var(--white);color:var(--black);border-color:var(--white)}
+main{flex:1;position:relative;min-height:0}
+section{position:absolute;inset:0}
+section[hidden]{display:none}
+.banner{display:none;margin:8px;padding:8px 10px;background:#2a1212;border:2px solid var(--red);border-radius:8px;font-size:13px}
+.banner.show{display:block}
 
-/* บ่อปลาแต่ละโซน */
-/* ฉากหลังเป็นแผนที่เกาะ 4 ส่วน ทุกโปรเจกต์อยู่บนแผนที่เดียวกัน */
-.board { position:relative; width:100%; aspect-ratio:1200/900; border-radius:18px; overflow:hidden;
-  background:#cfe6ef url(assets/farm/map.webp) center/100% 100% no-repeat;
-  border:2px solid rgba(60,40,20,.18); }
-.zone-tag { position:absolute; margin:4px; font-size:10px; letter-spacing:1px; color:#3b3229; background:rgba(255,255,255,.8);
-  padding:2px 8px; border-radius:10px; z-index:2; pointer-events:none; }
-.pond { position:relative; height:210px; margin-bottom:14px; border-radius:22px; overflow:hidden;
-  background:radial-gradient(circle at 25% 20%, rgba(255,255,255,.7), transparent 55%),
-             radial-gradient(circle at 80% 90%, rgba(60,40,20,.08), transparent 50%), var(--pond);
-  border:2px solid rgba(60,40,20,.18); box-shadow: inset 0 0 30px rgba(60,40,20,.08); }
-.pond h2 { position:absolute; top:8px; left:12px; margin:0; font-size:11px; letter-spacing:1.5px; color:#3b3229;
-  background:rgba(255,255,255,.7); padding:3px 9px; border-radius:10px; z-index:2; }
-.fish { position:absolute; width:70px; cursor:pointer; transition:left 6s ease-in-out, top 6s ease-in-out; }
-.flip { width:100%; transition:transform .4s ease; }
-.flip.left { transform:scaleX(-1); }
-.wrap { width:100%; position:relative; }
-.wrap svg { width:100%; height:100%; overflow:visible; display:block; }
-.wrap img.sp { width:100%; height:auto; display:block; pointer-events:none; }
-.fish.super .wrap { filter:drop-shadow(0 0 6px rgba(255,205,70,.9)); }
-.tag { position:absolute; left:50%; bottom:-16px; transform:translateX(-50%); font-size:10px; white-space:nowrap;
-  background:rgba(255,255,255,.75); color:#3b3229; padding:1px 6px; border-radius:6px; pointer-events:none; }
-.jump { animation:jump .9s ease-out; }
-@keyframes jump {
-  0%   { transform:translateY(0) rotate(0); }
-  20%  { transform:translateY(-34px) rotate(-14deg); }
-  40%  { transform:translateY(-8px) rotate(12deg); }
-  60%  { transform:translateY(-26px) rotate(-10deg); }
-  80%  { transform:translateY(-4px) rotate(6deg); }
-  100% { transform:translateY(0) rotate(0); }
-}
-.wiggle { animation:wiggle .5s ease-in-out; }
-@keyframes wiggle { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-8deg)} 75%{transform:rotate(8deg)} }
-.drop { position:absolute; width:6px; height:6px; border-radius:50%; background:#8fd3ff; pointer-events:none; animation:drop .7s ease-out forwards; }
-@keyframes drop { to { transform:translate(var(--dx), var(--dy)); opacity:0; } }
+/* ---------- ห้องแลปหน้าฟาร์ม ---------- */
+#lab{position:absolute;inset:8px;border:2px solid var(--line);border-radius:6px;overflow:hidden;background-color:#18181d;
+  background-image:url(assets/farm/lab/farm.webp),linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+  background-size:cover,28px 28px,28px 28px;background-position:center}
+.zone{position:absolute;border:2px solid #34343c;background:rgba(8,8,10,.28)}
+.zname{position:absolute;top:6px;left:6px;z-index:3;display:flex;gap:6px;align-items:center;background:var(--black);
+  border:2px solid var(--red);padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:1px;white-space:nowrap}
+.zname b{background:var(--white);color:var(--black);padding:0 5px;border-radius:4px}
+.cells{position:absolute;top:30px;left:0;right:0;bottom:0}
+.mon{position:absolute;transform:translate(-50%,-50%);cursor:pointer}
+.mon img.sp{width:100%;height:auto;display:block;pointer-events:none;animation:bob 2.6s ease-in-out infinite;
+  animation-delay:var(--d,0s);-webkit-tap-highlight-color:transparent}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.mon .logo{position:absolute;left:50%;top:56%;width:24%;transform:translate(-50%,-50%);pointer-events:none}
+.mon .logo-fb{display:none;position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);background:var(--white);
+  color:var(--black);font-size:9px;font-weight:800;padding:1px 4px;border:1px solid var(--black);white-space:nowrap}
+.mon .mtag{position:absolute;left:50%;top:100%;transform:translate(-50%,0);font-size:9px;white-space:nowrap;background:var(--black);
+  color:var(--white);padding:0 4px;border-radius:3px;margin-top:-2px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.eggbay{position:absolute;left:50%;top:88%;width:50%;height:12%;border:2px solid var(--red);background:rgba(8,8,10,.7);
+  display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;z-index:2}
+.eggbay .lbl{font-weight:800;letter-spacing:1px;font-size:12px;white-space:nowrap}
+.eggbay .eggs{display:flex;gap:4px;align-items:center}
+.eggbay svg{width:24px;height:24px;display:block}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--gray);font-size:13px;pointer-events:none}
 
-/* ทะเบียนและไข่ */
-.card { display:flex; gap:10px; background:#fbf6ea; border:1px solid #e3d5b8; border-radius:16px; padding:10px; margin-bottom:10px; cursor:pointer; }
-.card .pic { width:72px; height:60px; flex:none; background:#efe4cc; border-radius:12px; display:grid; place-items:center; overflow:hidden; }
-.card .pic img { width:100%; height:100%; object-fit:contain; }
-.card .pic svg { width:70px; height:52px; }
-.card .body { min-width:0; flex:1; }
-.card b { display:block; font-size:14px; }
-.card small { color:#7a6a55; font-size:11.5px; display:block; line-height:1.4; }
-.pill { display:inline-block; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:8px; background:#f2c94c; color:#3b3229; margin:2px 4px 2px 0; }
-.pill.gray { background:#d9cbb0; }
-.egg-form { background:#fbf6ea; border:1px solid #e3d5b8; border-radius:16px; padding:10px; margin-bottom:12px; display:grid; gap:6px; }
-input, select, textarea { width:100%; padding:8px 10px; border-radius:10px; border:1px solid #cdbd9c; background:#fffdf6; color:#3b3229; font:inherit; }
-button.act { padding:9px 12px; border:0; border-radius:10px; background:#3b3229; color:#f4ecdc; font-weight:800; cursor:pointer; font:inherit; }
+/* ---------- หน้าทะเบียน ---------- */
+#tab-reg{background:#141418 url(assets/farm/lab/register.webp) center/cover no-repeat;overflow:auto;padding:10px}
+.search{width:100%;padding:10px 12px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--white);font-size:15px;margin-bottom:10px}
+.card{background:rgba(23,23,28,.94);border:2px solid var(--line);border-radius:10px;padding:10px;display:flex;gap:10px;
+  align-items:center;cursor:pointer;margin-bottom:8px}
+.card .pic{width:64px;height:64px;flex:0 0 64px;display:flex;align-items:center;justify-content:center;background:#0b0b0e;border-radius:8px;overflow:hidden}
+.card .pic img{max-width:100%;max-height:100%}
+.card .body{flex:1;min-width:0}
+.card .body b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--gray);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* ป๊อปอัป */
-.modal { position:fixed; inset:0; background:rgba(40,28,15,.45); display:none; align-items:flex-end; justify-content:center; z-index:10; }
-.modal.show { display:flex; }
-.sheet { width:100%; max-width:520px; background:#f4ecdc; border-radius:20px 20px 0 0; padding:16px; max-height:90vh; overflow:auto; }
-.sheet h3 { margin:0 0 10px; font-size:15px; }
-.sheet label { font-size:11.5px; color:#7a6a55; display:block; margin:8px 0 3px; }
-.big { width:100%; height:170px; background:radial-gradient(circle at 30% 20%, rgba(255,255,255,.8), transparent 60%), var(--pond, #efe4cc); border-radius:16px; display:grid; place-items:center; margin-bottom:10px; }
-.big svg { width:180px; height:120px; }
-.big img.sp { height:150px; width:auto; }
-.row { display:flex; gap:8px; margin-top:12px; }
-.row button { flex:1; }
+/* ---------- แท็ก / ปุ่ม / ฟอร์ม ---------- */
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;color:var(--gray);margin:2px 4px 2px 0}
+.pill.red{border-color:var(--red);color:var(--red)}
+.act{background:var(--red);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.act.ghost{background:var(--panel);border:2px solid var(--line);color:var(--white)}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+label{display:block;font-size:12px;color:var(--gray);margin:12px 0 4px;letter-spacing:.5px}
+input,select,textarea{width:100%;padding:9px 10px;border-radius:8px;border:2px solid var(--line);background:#0e0e12;color:var(--white);font:inherit;font-size:15px}
+input[type=range]{padding:0;height:28px;accent-color:var(--red)}
+input[type=checkbox]{width:auto}
+textarea{resize:vertical}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.swrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---------- หน้าเต็มจอ (ห้องไข่ / ไข่ไอเดีย) ---------- */
+.screen{position:fixed;inset:0;background:var(--bg);z-index:40;display:none;flex-direction:column}
+.screen.show{display:flex}
+.screen .top{display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));
+  background:var(--black);border-bottom:3px solid var(--red)}
+.screen .top h2{margin:0;flex:1;font-size:16px;letter-spacing:2px}
+.screen .scroll{flex:1;overflow:auto;padding:12px;background:#141418 url(assets/farm/lab/egg.webp) center/cover no-repeat}
+.eggcard{background:rgba(23,23,28,.94);border:2px solid var(--line);border-radius:10px;padding:10px;display:flex;gap:12px;
+  align-items:center;cursor:pointer;margin-bottom:8px}
+.eggcard svg{width:56px;height:56px;flex:0 0 56px}
+.eggbig{display:flex;justify-content:center;margin:6px 0 4px}
+.eggbig svg{width:150px;height:150px}
+
+/* ---------- โมดอล ---------- */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center;z-index:60}
+.modal.show{display:flex}
+.sheet{background:var(--panel);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow:auto;border:2px solid var(--line);
+  border-radius:16px 16px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 6px;font-size:17px}
+.big{display:flex;justify-content:center;align-items:center;height:190px;background:#0b0b0e;border:2px solid var(--line);border-radius:10px;margin-bottom:8px}
+.big .mon{position:relative;transform:none;cursor:default}
+.big .mon img.sp{width:auto;height:170px}
+.big .mon .logo{width:22%}
+@media (min-width:700px){.modal{align-items:center}.sheet{border-radius:14px}}
 </style>
 </head>
 <body>
 <header>
-  <a class="back" href="index.html#self">←</a>
-  <h1>ฟาร์มปลาโปรเจกต์</h1>
-  <button class="ghost" id="reload" type="button">↻</button>
+  <a class="iconbtn" href="index.html#self" aria-label="ย้อนกลับ">←</a>
+  <h1>Monster Farm</h1>
+  <button class="iconbtn" id="reload" type="button" aria-label="โหลดใหม่">↻</button>
 </header>
 <nav>
-  <button class="on" data-tab="farm">บ่อปลา</button>
-  <button data-tab="dex">ทะเบียน</button>
-  <button data-tab="egg">ไข่ไอเดีย</button>
+  <button class="on" data-tab="farm" type="button">Farm</button>
+  <button data-tab="reg" type="button">Register</button>
 </nav>
 <main>
   <div class="banner" id="banner">ยังไม่ได้ตั้งค่า API_URL จึงแสดงข้อมูลตัวอย่าง และการแก้ไขจะยังไม่บันทึกลงชีท</div>
-  <p class="hint">แตะปลาหนึ่งครั้งให้มันกระโดด แตะสองครั้งเพื่อดูรายละเอียด</p>
-  <section id="tab-farm"></section>
-  <section id="tab-dex" hidden></section>
-  <section id="tab-egg" hidden></section>
+  <section id="tab-farm"><div id="lab"></div></section>
+  <section id="tab-reg" hidden>
+    <input class="search" id="regSearch" placeholder="ค้นหารหัส ชื่อ หรือโซน">
+    <div id="regList"></div>
+  </section>
 </main>
 
-<div class="modal" id="editor"><div class="sheet" id="editorBody"></div></div>
+<!-- ห้องไข่ -->
+<div class="screen eggroom" id="eggRoom">
+  <div class="top"><button class="iconbtn" id="eggBack" type="button">←</button><h2>EGG ROOM</h2>
+    <button class="act" id="eggNew" type="button">+ ไข่ใหม่</button></div>
+  <div class="scroll" id="eggList"></div>
+</div>
+
+<!-- หน้าไข่ไอเดีย -->
+<div class="screen" id="ideaScreen">
+  <div class="top"><button class="iconbtn" id="ideaBack" type="button">←</button><h2 id="ideaTitle">IDEA</h2></div>
+  <div class="scroll" id="ideaBody"></div>
+</div>
+
+<!-- รายละเอียดมอนสเตอร์ -->
 <div class="modal" id="detail"><div class="sheet" id="detailBody"></div></div>
+<!-- ระบบสร้าง/แก้ไขมอนสเตอร์ -->
+<div class="modal" id="editor"><div class="sheet" id="editorBody"></div></div>
 
 <script>
 // ===== ตั้งค่า: Web app URL ของ Apps Script และรหัสลับ (ต้องตรงกับ SECRET ใน Code.gs) =====
 const API_URL = 'https://script.google.com/macros/s/AKfycbxTn09gumpZgoegsQd1b7zieiIBCIiR1SdiKnbilZ-aPpNVW448qfeCsjAWG_nMr7MT/exec';
 const TOKEN   = 'monster0244@';
 
-// ---------- โซนและสี ----------
+// ---------- โซน (ตำแหน่งเป็น % ของห้องแลป) ----------
 const ZONES = [
-  { type:'App',        label:'APP',        pond:'#f6d6b0', hue:24  },
-  { type:'Micro site', label:'MICRO SITE', pond:'#cfe6ef', hue:200 },
-  { type:'System',     label:'SYSTEM',     pond:'#d3ead0', hue:138 },
-  { type:'Others',     label:'OTHERS',     pond:'#e3d6ef', hue:272 },
+  { key:'app',    type:'App',        label:'MONSTER APP',    logo:'app',    short:'APP',  box:{x:0,  y:0,  w:50, h:50} },
+  { key:'site',   type:'Micro site', label:'MONSTER SITE',   logo:'site',   short:'SITE', box:{x:50, y:0,  w:50, h:50} },
+  { key:'system', type:'System',     label:'MONSTER SYSTEM', logo:'system', short:'SYS',  box:{x:0,  y:50, w:50, h:50} },
+  { key:'others', type:'Others',     label:'MONSTER X',      logo:'x',      short:'X',    box:{x:50, y:50, w:50, h:38} },
 ];
-const PHASE_TH = ['ไข่','Baby (Prototype)','Child (Develop)','Adult (Decorate/Function)','Super (Publish)'];
-const PHASE_SIZE = [44, 54, 66, 80, 96];   // ความกว้างของปลาในบ่อ (px)
-const WANDER_MS = 6000;                    // ความเร็วการว่าย: ช้าลงกว่าเดิม
+const EGG_BAY = { x:50, y:88, w:50, h:12 };
+const PHASE_NAME  = ['EGG','BABY','CHILD','ADULT','PERFECT'];
+const PHASE_RATIO = [0.6, 0.7, 0.8, 0.9, 1];   // สัดส่วนขนาดในช่องของแต่ละเฟส
+const EGG_SWATCHES = ['#f2f2f2','#9b9ba6','#2a2a30','#e0353a','#f5c542','#4fb3a9'];
 
 let S = { projects:[], monsters:[], ideas:[], history:[] };
-let timers = [];
-
 const DEMO = {
   projects:[
-    {code:'P1',name:'Branch Booth Info',type:'Micro site',desc:'All information of Branch booth'},
-    {code:'P2',name:'Calorie tracker',type:'App',desc:'Calory eat and exercise count'},
-    {code:'P6',name:'To Do List',type:'App',desc:'Working, personal list'},
-    {code:'P13',name:'P mass',type:'Others',desc:'Automatic post on Youtube'},
-    {code:'P14',name:'PhaTaem',type:'System',desc:'Automatic post on Youtube'},
+    {no:1,code:'P1',name:'Branch Booth Info',type:'Micro site',desc:'All information of Branch booth'},
+    {no:2,code:'P2',name:'Calorie tracker',type:'App',desc:'Calory eat and exercise count'},
+    {no:6,code:'P6',name:'To Do List',type:'App',desc:'Working, personal list'},
+    {no:13,code:'P13',name:'P mass',type:'Others',desc:'Automatic post on Youtube'},
+    {no:14,code:'P14',name:'PhaTaem',type:'System',desc:'Automatic post on Youtube'},
   ],
-  monsters:[{Code:'P2',Phase:4},{Code:'P6',Phase:3},{Code:'P1',Phase:2}],
-  ideas:[{ID:'demo1',Name:'AI Team Chat',Type:'App',Note:'ห้องแชททีม AI',Status:'egg'}],
+  monsters:[{Code:'P2',Phase:4,Species:'fire'},{Code:'P6',Phase:3},{Code:'P1',Phase:2}],
+  ideas:[{ID:'demo1',Name:'AI Team Chat',Type:'App',Note:'ห้องแชททีม AI',Status:'egg',Color:'#f2f2f2'}],
   history:[]
 };
 
-// ---------- การเชื่อมต่อ ----------
-async function api(action, data={}) {
-  if (!API_URL) return null;
-  const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify({ token:TOKEN, action, ...data }) });
-  const j = await res.json();
-  if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
-  return j;
-}
-
-async function load() {
-  if (!API_URL) {
-    document.getElementById('banner').classList.add('show');
-    S = JSON.parse(JSON.stringify(DEMO));
-  } else {
-    const res = await fetch(API_URL);
-    S = await res.json();
-  }
-  render();
-}
-
-function monsterOf(code) { return S.monsters.find(m => String(m.Code) === code) || null; }
-function phaseOf(code) {
-  const m = monsterOf(code);
-  const p = m ? Number(m.Phase) : 1;
-  return isNaN(p) ? 1 : Math.max(0, Math.min(4, p));
-}
-function zoneOf(type) { return ZONES.find(z => z.type === type) || ZONES[3]; }
-
-// ---------- วาดปลาด้วย SVG จากโค้ด (ไม่ต้องใช้ไฟล์ภาพ) ----------
-function hash(str) { let h=2166136261; for (const c of str) { h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
-function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-
-// ---------- มอนสเตอร์ภาพพิกเซล (assets/farm/<species>/<เฟส 0-4>.webp) ----------
-// แม่แบบแต่ละโซน ถ้าโปรเจกต์ไม่ได้กำหนด Species ไว้ในชีต ระบบจะเลือกจากรหัสโปรเจกต์
+// ---------- ข้อมูลมอนสเตอร์และสไปรต์ ----------
 const POOL = {
   'App':        ['fire', 'phoenix', 'tiger_gold', 'mushroom', 'tiger_white'],
   'Micro site': ['dragon_water', 'dragon_sea', 'wolf_ice', 'dragon_myth', 'kitsune_sky'],
@@ -178,218 +178,186 @@ const POOL = {
   'Others':     ['owl', 'kitsune_lunar'],
 };
 const ALL_SPECIES = Object.values(POOL).flat();
-const HUE_SHIFT = [0, 70, 150, 215, 290];  // เปลี่ยนสีให้โปรเจกต์ที่ใช้แม่แบบเดียวกันดูไม่เหมือนกัน
+const HUE_SHIFT = [0, 70, 150, 215, 290];
 
+// ---------- การเชื่อมต่อ ----------
+async function api(action, data={}) {
+  const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({ token:TOKEN, action, ...data }) });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+  return j;
+}
+async function load() {
+  if (!API_URL) {
+    document.getElementById('banner').classList.add('show');
+    S = JSON.parse(JSON.stringify(DEMO));
+  } else {
+    S = await (await fetch(API_URL)).json();
+  }
+  renderAll();
+}
+async function run(fn) {
+  if (!API_URL) { alert('ยังไม่ได้ตั้งค่า API_URL จึงบันทึกไม่ได้'); return null; }
+  try { const r = await fn(); await load(); return r; }
+  catch (e) { alert('ผิดพลาด: ' + e.message); return null; }
+}
+
+// ---------- ตัวช่วย ----------
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function hash(str) { let h=2166136261; for (const c of str) { h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+function monsterOf(code) { return S.monsters.find(m => String(m.Code) === code) || null; }
+function phaseOf(code) { const m = monsterOf(code); return m ? Math.max(0, Math.min(4, Number(m.Phase) || 0)) : 0; }
+function zoneOfType(type) { return ZONES.find(z => z.type === type) || ZONES[3]; }
+function projectsIn(zone) { return S.projects.filter(p => zoneOfType(p.type).key === zone.key); }
 function speciesOf(code, type) {
   const m = monsterOf(code);
   if (m && ALL_SPECIES.includes(m.Species)) return m.Species;
   const pool = POOL[type] || POOL['Others'];
   return pool[hash(code) % pool.length];
 }
-
-function spriteHTML(code, type, phase, m) {
-  const sp = speciesOf(code, type);
-  const explicit = m && ALL_SPECIES.includes(m.Species);
-  const deg = explicit ? 0 : HUE_SHIFT[(hash(code) >>> 8) % HUE_SHIFT.length];
-  return `<img class="sp" src="assets/farm/${sp}/${phase}.webp" alt="" style="filter:hue-rotate(${deg}deg)">`;
+function hueOf(m) {
+  if (!m || m.Color === undefined || m.Color === null || String(m.Color).trim() === '') return null;
+  return isNaN(Number(m.Color)) ? null : Number(m.Color);
+}
+function spriteFilter(code, m) {
+  const hue = hueOf(m);
+  if (hue !== null) return `hue-rotate(${hue}deg)`;
+  if (m && ALL_SPECIES.includes(m.Species)) return 'none';
+  return `hue-rotate(${HUE_SHIFT[(hash(code) >>> 8) % HUE_SHIFT.length]}deg)`;
+}
+// ภาพมอนสเตอร์ + โลโก้โซนตรงกลางท้อง (ตั้งแต่ BABY ขึ้นไป) + ป้ายชื่อ
+function monHTML(p) {
+  const m = monsterOf(p.code) || {};
+  const ph = phaseOf(p.code);
+  const sp = speciesOf(p.code, p.type);
+  const z = zoneOfType(p.type);
+  const logo = ph >= 1
+    ? `<img class="logo" src="assets/farm/logos/${z.logo}.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span class="logo-fb">${z.short}</span>`
+    : '';
+  return `<img class="sp" src="assets/farm/${sp}/${ph}.webp" alt="" loading="lazy" style="filter:${spriteFilter(p.code, m)}">${logo}`;
 }
 
-function eggSVG(code, type) {
-  const r = rng(hash(code));
-  const zone = zoneOf(type);
-  const spot = `hsl(${zone.hue} 55% 60%)`;
-  let dots = '';
-  for (let i=0;i<5;i++) dots += `<circle cx="${40+r()*40}" cy="${35+r()*40}" r="${3+r()*2}" fill="${spot}" opacity=".8"/>`;
-  return `<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
-    <ellipse cx="60" cy="42" rx="22" ry="27" fill="#fbf3df" stroke="#8a7a60" stroke-width="2"/>${dots}</svg>`;
+// ---------- ไข่ (วาดเป็นพิกเซล เปลี่ยนสีได้) ----------
+const EGG_MASK = ['0000001111000000','0000011221100000','0000122222110000','0001222422211000','0012224422221100',
+  '0012224222222100','0122222222222210','0122222222222210','0122222222223210','0122222222233210','0122222222333210',
+  '0012222223333100','0012222233331100','0001222333311000','0000122333110000','0000011111000000'];
+function shade(hex, k) {
+  const n = parseInt(hex.replace('#',''), 16);
+  const r = Math.round(((n >> 16) & 255) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k);
+  return '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+function eggSVG(color) {
+  const c = color || '#f2f2f2';
+  const pal = { '1':'#111114', '2':c, '3':shade(c, 0.72), '4':'#ffffff' };
+  let rects = '';
+  EGG_MASK.forEach((row, y) => [...row.padEnd(16,'0')].forEach((ch, x) => {
+    if (ch !== '0') rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>`;
+  }));
+  return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
 }
 
-// ---------- วาดหน้าต่างๆ ----------
-function render() { renderFarm(); renderDex(); renderEgg(); }
-
-// ตำแหน่งของแต่ละโซนบนแผนที่ (หน่วยเป็น %) อ้างอิงจากรูปแผนที่ 4 ส่วน
-const BOUNDS = {
-  'App':        { x0:0,  x1:50,  y0:0,  y1:50  },  // บนซ้าย (ส้ม)
-  'Micro site': { x0:50, x1:100, y0:0,  y1:50  },  // บนขวา (ฟ้า)
-  'System':     { x0:0,  x1:50,  y0:50, y1:100 },  // ล่างซ้าย (เขียว)
-  'Others':     { x0:50, x1:100, y0:50, y1:100 },  // ล่างขวา (ม่วง)
-};
+// ---------- ห้องแลป: จัดวางแบบตาราง ไม่ให้ซ้อนกัน ----------
+function renderAll() { renderFarm(); renderRegister(); if (document.getElementById('eggRoom').classList.contains('show')) renderEggRoom(); }
 
 function renderFarm() {
-  const el = document.getElementById('tab-farm');
-  el.innerHTML = '';
-  timers.forEach(clearInterval); timers = [];
-  const board = document.createElement('div');
-  board.className = 'board';
+  const lab = document.getElementById('lab');
+  lab.innerHTML = '';
   ZONES.forEach(z => {
-    const b = BOUNDS[z.type];
-    const tag = document.createElement('div');
-    tag.className = 'zone-tag';
-    tag.style.left = b.x0 + '%';
-    tag.style.top = b.y0 + '%';
-    tag.textContent = z.label;
-    board.appendChild(tag);
-    S.projects.filter(p => (p.type || 'Others') === z.type).forEach(p => {
-      board.appendChild(makeFish(p, b));
+    const zone = document.createElement('div');
+    zone.className = 'zone';
+    zone.dataset.zone = z.key;
+    Object.assign(zone.style, { left:z.box.x+'%', top:z.box.y+'%', width:z.box.w+'%', height:z.box.h+'%' });
+    const list = projectsIn(z);
+    zone.innerHTML = `<div class="zname">${z.label}<b>${list.length}</b></div><div class="cells"></div>`;
+    const cells = zone.querySelector('.cells');
+    list.forEach((p, i) => {
+      const ph = phaseOf(p.code);
+      const node = document.createElement('div');
+      node.className = 'mon';
+      node.dataset.code = p.code;
+      node.dataset.phase = ph;
+      node.style.setProperty('--d', ((i * 0.37) % 2.4).toFixed(2) + 's');
+      node.innerHTML = monHTML(p) + `<span class="mtag">${esc(p.code)} ${esc(p.name)}</span>`;
+      cells.appendChild(node);
+    });
+    lab.appendChild(zone);
+  });
+  const bay = document.createElement('div');
+  bay.className = 'eggbay';
+  Object.assign(bay.style, { left:EGG_BAY.x+'%', top:EGG_BAY.y+'%', width:EGG_BAY.w+'%', height:EGG_BAY.h+'%' });
+  const eggs = S.ideas.filter(i => (i.Status || 'egg') === 'egg');
+  bay.innerHTML = `<span class="lbl">EGG · ${eggs.length}</span><span class="eggs">${eggs.slice(0,4).map(i => eggSVG(i.Color)).join('')}</span>`;
+  lab.appendChild(bay);
+  layoutFarm();
+}
+
+// วางมอนสเตอร์เป็นตารางในแต่ละโซน ขนาดตามพื้นที่จริงบนหน้าจอ
+function layoutFarm() {
+  document.querySelectorAll('#lab .zone').forEach(zone => {
+    const cells = zone.querySelector('.cells');
+    const items = [...cells.children];
+    const W = cells.clientWidth, H = cells.clientHeight;
+    if (!items.length || W <= 0 || H <= 0) return;
+    const cols = Math.max(1, Math.ceil(Math.sqrt(items.length * W / H)));
+    const rows = Math.ceil(items.length / cols);
+    const cw = W / cols, ch = H / rows;
+    items.forEach((el, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      const size = Math.min(cw, ch) * PHASE_RATIO[Number(el.dataset.phase)] * 0.92;
+      el.style.width = Math.max(28, size) + 'px';
+      el.style.left = ((c + 0.5) * cw) + 'px';
+      el.style.top = ((r + 0.5) * ch) + 'px';
     });
   });
-  el.appendChild(board);
 }
+window.addEventListener('resize', layoutFarm);
 
-function makeFish(p, b) {
-  const ph = phaseOf(p.code);
-  const m = monsterOf(p.code) || {};
-  const node = document.createElement('div');
-  node.className = 'fish' + (ph === 4 ? ' super' : '');
-  node.style.width = Math.round(PHASE_SIZE[ph] * 1.2) + 'px';
-  node.innerHTML = `<div class="flip"><div class="wrap">${spriteHTML(p.code, p.type, ph, m)}</div></div><span class="tag">${escapeHtml(p.code)} ${escapeHtml(p.name)}</span>`;
-  node.dataset.code = p.code;
-  const x = b.x0 + 3 + Math.random() * (b.x1 - b.x0 - 14);
-  node.dataset.x = x;
-  node.style.left = x + '%';
-  node.style.top = (b.y0 + 12 + Math.random() * (b.y1 - b.y0 - 24)) + '%';
-  attachTap(node, p.code);
-  wander(node, b);
-  return node;
-}
+document.getElementById('lab').addEventListener('click', e => {
+  const mon = e.target.closest('.mon');
+  if (mon) return openDetail(mon.dataset.code);
+  if (e.target.closest('.eggbay')) openEggRoom();
+});
 
-// ว่ายช้าๆ เลือกจุดใหม่เป็นระยะ และหันหัวตามทิศทาง
-function wander(node, b) {
-  const pick = () => {
-    const nx = b.x0 + 3 + Math.random() * (b.x1 - b.x0 - 14);
-    const ny = b.y0 + 12 + Math.random() * (b.y1 - b.y0 - 24);
-    const flip = node.querySelector('.flip');
-    const oldX = parseFloat(node.dataset.x);
-    if (nx < oldX - 2) flip.classList.add('left');
-    else if (nx > oldX + 2) flip.classList.remove('left');
-    node.dataset.x = nx;
-    node.style.left = nx + '%';
-    node.style.top = ny + '%';
-  };
-  pick();
-  timers.push(setInterval(pick, WANDER_MS + Math.random()*3000));
-}
-
-// แตะหนึ่งครั้ง = กระโดด, แตะสองครั้ง = รายละเอียด
-let lastTap = { code:null, t:0 }, tapTimer = null;
-function attachTap(node, code) {
-  node.addEventListener('click', e => {
-    e.stopPropagation();
-    const now = Date.now();
-    if (lastTap.code === code && now - lastTap.t < 380) {
-      clearTimeout(tapTimer); lastTap = { code:null, t:0 };
-      openDetail(code);
-      return;
-    }
-    lastTap = { code, t:now };
-    clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => jump(node), 260);
-  });
-}
-
-function jump(node) {
-  const wrap = node.querySelector('.wrap');
-  wrap.classList.remove('jump');
-  void wrap.offsetWidth;
-  wrap.classList.add('jump');
-  splash(node);
-  setTimeout(() => wrap.classList.remove('jump'), 950);
-}
-
-function splash(node) {
-  const pond = node.parentElement;
-  const rect = node.getBoundingClientRect();
-  const pr = pond.getBoundingClientRect();
-  const left = rect.left - pr.left + rect.width/2, top = rect.top - pr.top + rect.height/3;
-  for (let i=0;i<7;i++) {
-    const d = document.createElement('div');
-    d.className = 'drop';
-    const ang = (Math.PI*2*i)/7;
-    d.style.left = left + 'px'; d.style.top = top + 'px';
-    d.style.setProperty('--dx', (Math.cos(ang)*34) + 'px');
-    d.style.setProperty('--dy', (Math.sin(ang)*34 - 12) + 'px');
-    pond.appendChild(d);
-    setTimeout(() => d.remove(), 800);
-  }
-}
-
-// ---------- ทะเบียน ----------
-function renderDex() {
-  const el = document.getElementById('tab-dex');
-  el.innerHTML = '';
-  S.projects.forEach(p => {
-    const m = monsterOf(p.code) || {};
+// ---------- หน้าทะเบียน ----------
+function renderRegister() {
+  const q = document.getElementById('regSearch').value.trim().toLowerCase();
+  const list = document.getElementById('regList');
+  const items = S.projects.filter(p => !q || [p.code, p.name, p.type].join(' ').toLowerCase().includes(q));
+  list.innerHTML = items.map(p => {
     const ph = phaseOf(p.code);
-    const card = document.createElement('div');
-    card.className = 'card';
-    const pic = m.IconFileId
-      ? `<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(m.IconFileId)}&sz=w200" alt="">`
-      : spriteHTML(p.code, p.type, ph, m);
-    card.innerHTML = `<div class="pic">${pic}</div>
-      <div class="body"><b>${escapeHtml(p.code)} · ${escapeHtml(p.name)}</b>
-      <span class="pill">${PHASE_TH[ph]}</span><span class="pill gray">${escapeHtml(p.type||'')}</span>
-      <small>${escapeHtml(p.desc||'')}</small></div>`;
-    card.onclick = () => openDetail(p.code);
-    el.appendChild(card);
+    return `<div class="card" data-code="${esc(p.code)}">
+      <div class="pic">${p ? `<div style="width:56px;height:56px;position:relative" class="mon-thumb" data-code="${esc(p.code)}"></div>` : ''}</div>
+      <div class="body"><b>${esc(p.code)} · ${esc(p.name)}</b>
+      <span class="pill red">${PHASE_NAME[ph]}</span><span class="pill">${esc(p.type || '—')}</span>
+      <small>${esc(p.desc || '')}</small></div></div>`;
+  }).join('') || '<p style="color:var(--gray)">ไม่พบรายการ</p>';
+  list.querySelectorAll('.mon-thumb').forEach(t => {
+    const p = S.projects.find(x => x.code === t.dataset.code);
+    const sp = speciesOf(p.code, p.type), ph = phaseOf(p.code);
+    t.innerHTML = `<img src="assets/farm/${sp}/${ph}.webp" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain;filter:${spriteFilter(p.code, monsterOf(p.code) || {})}">`;
   });
+  list.querySelectorAll('.card').forEach(c => c.onclick = () => openDetail(c.dataset.code));
 }
+document.getElementById('regSearch').addEventListener('input', renderRegister);
 
-function renderEgg() {
-  const el = document.getElementById('tab-egg');
-  el.innerHTML = `
-    <div class="egg-form">
-      <input id="ideaName" placeholder="ชื่อไอเดีย">
-      <select id="ideaType">${ZONES.map(z=>`<option>${z.type}</option>`).join('')}</select>
-      <textarea id="ideaNote" rows="2" placeholder="หมายเหตุ"></textarea>
-      <button class="act" id="addIdea" type="button">🥚 ตุนไข่ใหม่</button>
-    </div>`;
-  S.ideas.filter(i => (i.Status||'egg') === 'egg').forEach(i => {
-    const d = document.createElement('div');
-    d.className = 'card';
-    d.innerHTML = `<div class="pic">${eggSVG(String(i.ID), i.Type || 'Others')}</div>
-      <div class="body"><b>${escapeHtml(i.Name)}</b>
-      <span class="pill">ไข่</span><span class="pill gray">${escapeHtml(i.Type||'')}</span>
-      <small>${escapeHtml(i.Note||'')}</small>
-      <div style="margin-top:6px"><button class="act" data-hatch="${escapeHtml(i.ID)}" type="button">🐣 ฟักไข่</button></div></div>`;
-    el.appendChild(d);
-  });
-  el.querySelector('#addIdea').onclick = async () => {
-    const name = document.getElementById('ideaName').value.trim();
-    if (!name) return;
-    const data = { name, type: document.getElementById('ideaType').value, note: document.getElementById('ideaNote').value };
-    if (!API_URL) { S.ideas.push({ ID:'demo'+Date.now(), Name:data.name, Type:data.type, Note:data.note, Status:'egg' }); return render(); }
-    await run(() => api('addIdea', data));
-  };
-  el.querySelectorAll('[data-hatch]').forEach(b => b.onclick = async () => {
-    await run(() => api('hatchIdea', { id: b.dataset.hatch }));
-  });
-}
-
-// ---------- รายละเอียด ----------
+// ---------- รายละเอียดมอนสเตอร์ ----------
 function openDetail(code) {
   const p = S.projects.find(x => x.code === code) || { code, name:'', type:'', desc:'' };
   const m = monsterOf(code) || {};
   const ph = phaseOf(code);
-  const zone = zoneOf(p.type);
-  const pic = m.IconFileId
-    ? `<img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(m.IconFileId)}&sz=w400" alt="" style="height:150px">`
-    : spriteHTML(code, p.type, ph, m);
+  const z = zoneOfType(p.type);
   document.getElementById('detailBody').innerHTML = `
-    <div class="big" style="--pond:${zone.pond}">${pic}</div>
-    <h3>${escapeHtml(code)} · ${escapeHtml(p.name)}</h3>
-    <span class="pill">${PHASE_TH[ph]}</span><span class="pill gray">${escapeHtml(p.type||'')}</span>
-    <label>รายละเอียด</label>
-    <div>${escapeHtml(p.desc || '—')}</div>
-    <label>วันเกิด</label>
-    <div>${escapeHtml(p.birthday || '—')}</div>
+    <div class="big"><div class="mon">${monHTML(p)}</div></div>
+    <h3>${esc(code)} · ${esc(p.name)}</h3>
+    <span class="pill red">${PHASE_NAME[ph]}</span><span class="pill">${esc(z.label)}</span>
+    <label>รายละเอียดโปรเจกต์</label><div>${esc(p.desc || '—')}</div>
+    <label>วันเกิด</label><div>${esc(p.birthday || '—')}</div>
     <label>ลิงก์แอป</label>
-    <div>${m.Url ? `<a href="${escapeHtml(m.Url)}" target="_blank" rel="noopener" style="color:#7a4a00">${escapeHtml(m.Url)}</a>` : '—'}</div>
-    <label>โน้ต</label>
-    <div>${escapeHtml(m.Note || '—')}</div>
-    <div class="row">
-      <button class="act" style="background:#e7dac2;color:#3b3229" id="dClose" type="button">ปิด</button>
-      <button class="act" id="dEdit" type="button">แก้ไขสถานะ</button>
-    </div>`;
+    <div>${m.Url ? `<a href="${esc(m.Url)}" target="_blank" rel="noopener" style="color:#ff8a8d">${esc(m.Url)}</a>` : '—'}</div>
+    <label>หมายเหตุของมอนสเตอร์</label><div style="white-space:pre-wrap">${esc(m.Note || '—')}</div>
+    <div class="row"><button class="act ghost" id="dClose" type="button">ปิด</button>
+      <button class="act" id="dEdit" type="button">สร้าง / แก้ไขมอนสเตอร์</button></div>`;
   document.getElementById('detail').classList.add('show');
   document.getElementById('dClose').onclick = () => document.getElementById('detail').classList.remove('show');
   document.getElementById('dEdit').onclick = () => {
@@ -398,56 +366,111 @@ function openDetail(code) {
   };
 }
 
-// ---------- แก้สถานะ ----------
+// ---------- ระบบสร้าง/ปรับแต่งมอนสเตอร์ ----------
 function openEditor(code) {
   const p = S.projects.find(x => x.code === code) || { code, name:'', type:'', desc:'' };
   const m = monsterOf(code) || {};
   const ph = phaseOf(code);
+  const hue = hueOf(m);
   document.getElementById('editorBody').innerHTML = `
-    <h3>${escapeHtml(code)} · ${escapeHtml(p.name)}</h3>
-    <label>เฟส</label>
-    <select id="ePhase">${PHASE_TH.map((n,i)=>`<option value="${i}" ${i===ph?'selected':''}>${i} · ${n}</option>`).join('')}</select>
-    <label>ชุด (none หรือ hat)</label>
-    <select id="eOutfit"><option value="none" ${m.Outfit==='none'?'selected':''}>ไม่มี</option><option value="hat" ${m.Outfit==='hat'?'selected':''}>หมวก</option></select>
-    <label>สีชุด / สีหลัก</label>
-    <input id="eColor" type="color" value="${m.Color || '#e0463c'}">
-    <label>IconFileId ของไอคอนใน Drive</label>
-    <input id="eIcon" value="${escapeHtml(m.IconFileId || '')}">
+    <h3>${esc(code)} · ${esc(p.name)}</h3>
+    <div class="big" style="height:150px"><div class="mon" id="ePreview">${monHTML({ ...p, })}</div></div>
+    <label>ชนิดมอนสเตอร์ (ตัวแม่แบบ)</label>
+    <select id="eSpecies"><option value="">อัตโนมัติ (ตามโซน)</option>
+      ${ALL_SPECIES.map(s => `<option value="${s}" ${m.Species === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+    <label>เฟสการเติบโต</label>
+    <select id="ePhase">${PHASE_NAME.map((n,i) => `<option value="${i}" ${i===ph?'selected':''}>${i} · ${n}</option>`).join('')}</select>
+    <label>สีมอนสเตอร์ (เลื่อนเพื่อเปลี่ยนโทนสี)</label>
+    <div class="swrow"><input id="eHue" type="range" min="0" max="360" step="1" value="${hue ?? 0}" style="flex:1">
+      <label style="margin:0;display:flex;gap:4px;align-items:center"><input id="eAuto" type="checkbox" ${hue === null ? 'checked' : ''}> ใช้สีเริ่มต้น</label></div>
     <label>ลิงก์แอป (Url)</label>
-    <input id="eUrl" value="${escapeHtml(m.Url || '')}">
-    <label>โน้ต / ประวัติ</label>
-    <textarea id="eNote" rows="3">${escapeHtml(m.Note || '')}</textarea>
-    <div class="row">
-      <button class="act" style="background:#e7dac2;color:#3b3229" id="eCancel" type="button">ปิด</button>
-      <button class="act" id="eSave" type="button">บันทึก</button>
-    </div>`;
+    <input id="eUrl" value="${esc(m.Url || '')}" placeholder="https://...">
+    <label>หมายเหตุของมอนสเตอร์ (แก้ไขได้ทุกเมื่อ)</label>
+    <textarea id="eNote" rows="4">${esc(m.Note || '')}</textarea>
+    <div class="row"><button class="act ghost" id="eCancel" type="button">ปิด</button>
+      <button class="act" id="eSave" type="button">บันทึก</button></div>`;
+  const preview = () => {
+    const auto = document.getElementById('eAuto').checked;
+    const sp = document.getElementById('eSpecies').value || speciesOf(code, p.type);
+    const img = document.querySelector('#ePreview img.sp');
+    img.src = `assets/farm/${sp}/${document.getElementById('ePhase').value}.webp`;
+    img.style.filter = auto ? spriteFilter(code, { Species: sp }) : `hue-rotate(${document.getElementById('eHue').value}deg)`;
+  };
+  ['eSpecies','ePhase','eHue','eAuto'].forEach(id => document.getElementById(id).addEventListener('input', preview));
   document.getElementById('editor').classList.add('show');
   document.getElementById('eCancel').onclick = () => document.getElementById('editor').classList.remove('show');
   document.getElementById('eSave').onclick = async () => {
-    await run(async () => {
+    const color = document.getElementById('eAuto').checked ? '' : document.getElementById('eHue').value;
+    const r = await run(async () => {
       await api('setPhase', { code, phase: Number(document.getElementById('ePhase').value), note: document.getElementById('eNote').value });
-      return api('setStyle', { code, outfit: document.getElementById('eOutfit').value, color: document.getElementById('eColor').value,
-        iconFileId: document.getElementById('eIcon').value.trim(), url: document.getElementById('eUrl').value.trim() });
+      return api('setStyle', { code, species: document.getElementById('eSpecies').value, color, url: document.getElementById('eUrl').value.trim() });
     });
-    document.getElementById('editor').classList.remove('show');
+    if (r !== null) document.getElementById('editor').classList.remove('show');
   };
 }
 
-// ---------- บันทึกและโหลดซ้ำ ----------
-async function run(fn) {
-  try {
-    const r = await fn();
-    if (r && r.code) { await load(); alert('ฟักแล้ว รหัสใหม่ ' + r.code); return; }
-    if (API_URL) await load(); else render();
-  } catch (e) { alert('ผิดพลาด: ' + e.message); }
+// ---------- ห้องไข่ และหน้าไข่ไอเดีย ----------
+function openEggRoom() { document.getElementById('eggRoom').classList.add('show'); renderEggRoom(); }
+document.getElementById('eggBack').onclick = () => document.getElementById('eggRoom').classList.remove('show');
+document.getElementById('eggNew').onclick = () => openIdea(null);
+function renderEggRoom() {
+  const eggs = S.ideas.filter(i => (i.Status || 'egg') === 'egg');
+  document.getElementById('eggList').innerHTML = eggs.map(i => `
+    <div class="eggcard" data-id="${esc(i.ID)}">${eggSVG(i.Color)}
+      <div style="flex:1;min-width:0"><b>${esc(i.Name)}</b><br>
+      <span class="pill">${esc(i.Type || '')}</span><small style="color:var(--gray)">${esc(i.Note || '')}</small></div></div>`).join('')
+    || '<p style="color:var(--gray)">ยังไม่มีไข่ กด + ไข่ใหม่ เพื่อเริ่ม</p>';
+  document.querySelectorAll('#eggList .eggcard').forEach(c => c.onclick = () => openIdea(c.dataset.id));
+}
+document.getElementById('ideaBack').onclick = () => { document.getElementById('ideaScreen').classList.remove('show'); renderEggRoom(); };
+
+function openIdea(id) {
+  const i = id ? (S.ideas.find(x => String(x.ID) === String(id)) || {}) : {};
+  const color = i.Color || '#f2f2f2';
+  document.getElementById('ideaTitle').textContent = id ? 'EGG · ' + (i.Name || '') : 'NEW EGG';
+  document.getElementById('ideaBody').innerHTML = `
+    <div class="eggbig" id="ideaEgg">${eggSVG(color)}</div>
+    <label>ชื่อไข่ / ไอเดีย</label>
+    <input id="iName" value="${esc(i.Name || '')}" placeholder="ตั้งชื่อไอเดีย">
+    <label>โซนที่จะฟักออกมา</label>
+    <select id="iType">${ZONES.map(z => `<option ${ (i.Type || 'App') === z.type ? 'selected' : ''}>${z.type}</option>`).join('')}</select>
+    <label>โน้ตไอเดีย</label>
+    <textarea id="iNote" rows="5" placeholder="เขียนรายละเอียดไอเดียของคุณ">${esc(i.Note || '')}</textarea>
+    <label>สีไข่</label>
+    <div class="swrow">${EGG_SWATCHES.map(c => `<button class="sw" data-c="${c}" style="background:${c}" type="button" aria-label="${c}"></button>`).join('')}
+      <input type="color" id="iColor" value="${color}" style="width:48px;height:34px;padding:0;border:0;background:none"></div>
+    <div class="row">
+      ${id ? '<button class="act ghost" id="iHatch" type="button">🐣 ฟักเป็นโปรเจกต์</button>' : ''}
+      <button class="act" id="iSave" type="button">บันทึกไข่</button></div>`;
+  document.getElementById('ideaScreen').classList.add('show');
+  const setColor = c => { document.getElementById('iColor').value = c; document.getElementById('ideaEgg').innerHTML = eggSVG(c); };
+  document.querySelectorAll('#ideaBody .sw').forEach(b => b.onclick = () => setColor(b.dataset.c));
+  document.getElementById('iColor').addEventListener('input', e => setColor(e.target.value));
+  document.getElementById('iSave').onclick = async () => {
+    const data = { name: document.getElementById('iName').value.trim(), type: document.getElementById('iType').value,
+      note: document.getElementById('iNote').value, color: document.getElementById('iColor').value };
+    if (!data.name) return alert('ใส่ชื่อไข่ก่อนนะ');
+    if (!API_URL) return alert('ยังไม่ได้ตั้งค่า API_URL');
+    try {
+      if (id) await api('updateIdea', { id, ...data });
+      else { const j = await api('addIdea', data); id = j.id; }
+      await load();
+      openIdea(id);
+    } catch (e) { alert('ผิดพลาด: ' + e.message); }
+  };
+  const hatch = document.getElementById('iHatch');
+  if (hatch) hatch.onclick = async () => {
+    const r = await run(() => api('hatchIdea', { id }));
+    if (r && r.code) { alert('ฟักแล้ว รหัสใหม่ ' + r.code); document.getElementById('ideaScreen').classList.remove('show'); }
+  };
 }
 
-function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-
-// ---------- แท็บ ----------
+// ---------- ปุ่มทั่วไป ----------
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  ['farm','dex','egg'].forEach(t => document.getElementById('tab-'+t).hidden = (t !== b.dataset.tab));
+  document.getElementById('tab-farm').hidden = b.dataset.tab !== 'farm';
+  document.getElementById('tab-reg').hidden = b.dataset.tab !== 'reg';
+  if (b.dataset.tab === 'farm') layoutFarm();
 });
 document.getElementById('reload').onclick = load;
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); }));

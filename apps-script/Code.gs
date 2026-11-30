@@ -11,9 +11,9 @@ const PROJECT_SHEET = 'Project';
 const MONSTERS = 'Monsters';
 const IDEAS = 'Ideas';
 const HISTORY = 'History';
-const PHASE_NAMES = ['Egg', 'Baby', 'Child', 'Adult', 'Super'];
+const PHASE_NAMES = ['EGG', 'BABY', 'CHILD', 'ADULT', 'PERFECT'];
 const MON_HEADERS = ['Code', 'Name', 'Type', 'Species', 'IconFileId', 'Outfit', 'Color', 'Phase', 'Note', 'Url'];
-const IDEA_HEADERS = ['ID', 'Name', 'Type', 'Note', 'Created', 'Status'];
+const IDEA_HEADERS = ['ID', 'Name', 'Type', 'Note', 'Created', 'Status', 'Color'];
 const HIST_HEADERS = ['Time', 'Code', 'Action', 'From', 'To', 'Note'];
 
 function setupSheets() {
@@ -119,7 +119,7 @@ function findMonster_(code) {
 function addIdea_(b) {
   const id = 'I' + Date.now();
   SpreadsheetApp.getActive().getSheetByName(IDEAS)
-    .appendRow([id, b.name || '', b.type || 'App', b.note || '', new Date(), 'egg']);
+    .appendRow([id, b.name || '', b.type || 'App', b.note || '', new Date(), 'egg', b.color || '#f2f2f2']);
   log_(id, 'idea', '', 'egg', b.name || '');
   return { id };
 }
@@ -132,6 +132,7 @@ function updateIdea_(b) {
       if (b.name !== undefined) sh.getRange(i + 1, 2).setValue(b.name);
       if (b.type !== undefined) sh.getRange(i + 1, 3).setValue(b.type);
       if (b.note !== undefined) sh.getRange(i + 1, 4).setValue(b.note);
+      if (b.color !== undefined) sh.getRange(i + 1, 7).setValue(b.color);
       return {};
     }
   }
