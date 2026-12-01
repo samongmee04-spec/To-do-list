@@ -471,7 +471,7 @@ const SWIPE_W = 90;
 let openSwipe = null; // แถวที่เปิดปุ่มลบอยู่ (เปิดได้ทีละแถว)
 function bindSwipe(wrap, onTap, onDelete) {
   const card = wrap.querySelector('.card, .eggcard'), del = wrap.querySelector('.del');
-  let id = null, x0 = 0, base = 0, dx = 0, moved = false;
+  let id = null, x0 = 0, y0 = 0, base = 0, dx = 0, moved = false, horizontal = false, scrolling = false;
   const place = (x, anim) => {
     card.style.transition = anim ? 'transform .25s cubic-bezier(.2,.8,.2,1)' : 'none';
     card.style.transform = `translate3d(${x}px,0,0)`;
@@ -481,28 +481,34 @@ function bindSwipe(wrap, onTap, onDelete) {
   wrap.__close = close;
   card.addEventListener('pointerdown', e => {
     if (id !== null) return;
-    id = e.pointerId; x0 = e.clientX; base = openSwipe === wrap ? -SWIPE_W : 0; dx = 0; moved = false;
-    try { card.setPointerCapture(id); } catch (_) {}
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY;
+    base = openSwipe === wrap ? -SWIPE_W : 0;
+    dx = 0; moved = false; horizontal = false; scrolling = false;
   });
   card.addEventListener('pointermove', e => {
-    if (id === null || e.pointerId !== id) return;
-    dx = e.clientX - x0;
-    if (!moved && Math.abs(dx) > 8) moved = true;
-    if (moved) place(Math.max(-SWIPE_W, Math.min(0, base + dx)), false);
+    if (id === null || e.pointerId !== id || scrolling) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!moved && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+      moved = true;
+      // ลากแนวตั้ง = เลื่อนหน้าจอ ไม่ใช่ปัด และไม่ใช่การแตะ
+      if (Math.abs(my) > Math.abs(mx)) { scrolling = true; return; }
+      horizontal = true;
+      try { card.setPointerCapture(id); } catch (_) {}
+    }
+    if (horizontal) { dx = mx; place(Math.max(-SWIPE_W, Math.min(0, base + dx)), false); }
   });
-  const end = e => {
+  const finish = (e, cancelled) => {
     if (id === null || e.pointerId !== id) return;
     id = null;
-    if (!moved) {
-      if (openSwipe === wrap) close();
-      else if (openSwipe) openSwipe.__close();
-      else onTap();
-      return;
-    }
-    (base + dx < -SWIPE_W / 2) ? open() : close();
+    if (horizontal) { (base + dx < -SWIPE_W / 2) ? open() : close(); return; }
+    if (cancelled || scrolling || moved) return;
+    // แตะจริงเท่านั้นถึงจะเปิดรายละเอียด
+    if (openSwipe === wrap) close();
+    else if (openSwipe) openSwipe.__close();
+    else onTap();
   };
-  card.addEventListener('pointerup', end);
-  card.addEventListener('pointercancel', end);
+  card.addEventListener('pointerup', e => finish(e, false));
+  card.addEventListener('pointercancel', e => finish(e, true));
   del.onclick = e => { e.stopPropagation(); onDelete(wrap); };
 }
 // ลบแบบมีปุ่มย้อนกลับ: ไม่มี confirm() และไม่รอเซิร์ฟเวอร์ก่อนขยับ
@@ -729,7 +735,12 @@ function openNewMonster() {
 function openEggRoom() { document.getElementById('eggRoom').classList.add('show'); renderEggRoom(); }
 document.getElementById('eggBack').onclick = () => document.getElementById('eggRoom').classList.remove('show');
 document.getElementById('eggNew').onclick = () => openIdea(null);
+// ไข่เก็บไว้ในเครื่องนี้เท่านั้น (ไม่ลงชีท)
+const EGG_KEY = 'mf-eggs';
+function getEggs() { try { return JSON.parse(localStorage.getItem(EGG_KEY) || '[]'); } catch (e) { return []; } }
+function setEggs(a) { try { localStorage.setItem(EGG_KEY, JSON.stringify(a)); } catch (e) {} }
 function renderEggRoom() {
+  S.ideas = getEggs();
   const eggs = S.ideas.filter(i => (i.Status || 'egg') === 'egg');
   document.getElementById('eggList').innerHTML = eggs.map(i => `
     <div class="swipe" data-id="${esc(i.ID)}">
@@ -747,7 +758,7 @@ function renderEggRoom() {
       S.ideas = prev.filter(x => String(x.ID) !== String(id));
       collapseRow(wrap);
       queueDelete(`ลบไข่ "${i.Name || ''}" แล้ว`, () => { S.ideas = prev; renderEggRoom(); },
-        () => api('deleteIdea', { id }));
+        () => { setEggs(getEggs().filter(x => String(x.ID) !== String(id))); S.ideas = getEggs(); return S; });
     });
   });
 }
@@ -775,26 +786,33 @@ function openIdea(id) {
   const setColor = c => { document.getElementById('iColor').value = c; document.getElementById('ideaEgg').innerHTML = eggSVG(c); };
   document.querySelectorAll('#ideaBody .sw').forEach(b => b.onclick = () => setColor(b.dataset.c));
   document.getElementById('iColor').addEventListener('input', e => setColor(e.target.value));
-  document.getElementById('iSave').onclick = async () => {
-    const data = { name: document.getElementById('iName').value.trim(), type: document.getElementById('iType').value,
-      note: document.getElementById('iNote').value, color: document.getElementById('iColor').value };
-    if (!data.name) return alert('ใส่ชื่อไข่ก่อนนะ');
-    if (!API_URL) return alert('ยังไม่ได้ตั้งค่า API_URL');
-    try {
-      if (id) await api('updateIdea', { id, ...data });
-      else { const j = await api('addIdea', data); id = j.id; }
-      await load();
-      openIdea(id);
-    } catch (e) { alert('ผิดพลาด: ' + e.message); }
+  document.getElementById('iSave').onclick = () => {
+    const name = document.getElementById('iName').value.trim();
+    if (!name) return alert('ใส่ชื่อไข่ก่อนนะ');
+    const fields = { Name: name, Type: document.getElementById('iType').value,
+      Note: document.getElementById('iNote').value, Color: document.getElementById('iColor').value };
+    const eggs = getEggs();
+    const k = id ? eggs.findIndex(x => String(x.ID) === String(id)) : -1;
+    if (k >= 0) Object.assign(eggs[k], fields);
+    else { id = 'E' + Date.now(); eggs.push({ ID: id, Status: 'egg', Created: new Date().toISOString(), ...fields }); }
+    setEggs(eggs);
+    S.ideas = eggs;
+    openIdea(id);
   };
   const hatch = document.getElementById('iHatch');
   if (hatch) hatch.onclick = async () => {
-    const r = await run(() => api('hatchIdea', { id }));
-    if (r && r.code) { alert('ฟักแล้ว รหัสใหม่ ' + r.code); document.getElementById('ideaScreen').classList.remove('show'); }
+    const e = getEggs().find(x => String(x.ID) === String(id));
+    if (!e) return alert('ไม่พบไข่นี้แล้ว');
+    const r = await run(() => api('addMonster', { name: e.Name, type: e.Type, note: e.Note, color: e.Color }));
+    if (r && r.code) {
+      setEggs(getEggs().filter(x => String(x.ID) !== String(id)));
+      alert('ฟักแล้ว รหัสใหม่ ' + r.code);
+      document.getElementById('ideaScreen').classList.remove('show');
+    }
   };
 }
 
-function renderAll() { renderFarm(); renderRegister(); if (document.getElementById('eggRoom').classList.contains('show')) renderEggRoom(); }
+function renderAll() { S.ideas = getEggs(); renderFarm(); renderRegister(); if (document.getElementById('eggRoom').classList.contains('show')) renderEggRoom(); }
 
 // ---------- ปุ่มทั่วไป ----------
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
