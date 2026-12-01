@@ -37,16 +37,16 @@ section[hidden]{display:none}
 .cells{position:absolute;top:30px;left:0;right:0;bottom:0;overflow:hidden}
 /* ตำแหน่งถูกตั้งด้วย transform จาก JS (เดินสุ่มช้าๆ ภายในโซน) */
 .mon{position:absolute;left:0;top:0;cursor:pointer;will-change:transform}
-.mon img.sp{width:100%;height:auto;display:block;pointer-events:none;animation:bob 2.6s ease-in-out infinite;
-  animation-delay:var(--d,0s);-webkit-tap-highlight-color:transparent}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.mon img.sp{width:100%;height:auto;display:block;pointer-events:none;transform:translateY(calc(-1 * var(--hop,0px)));
+  -webkit-tap-highlight-color:transparent}
+.mon::before{content:'';position:absolute;left:50%;bottom:-3px;width:70%;height:12%;transform:translateX(-50%);
+  background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent);pointer-events:none}
 .mon .logo{position:absolute;left:50%;top:52%;width:28%;aspect-ratio:1;border-radius:50%;object-fit:cover;
   transform:translate(-50%,-50%);pointer-events:none;border:1px solid var(--black);background:var(--white)}
 .mon .logo-fb{position:absolute;left:50%;top:52%;width:28%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
   background:var(--white);color:var(--black);border:1px solid var(--black);display:flex;align-items:center;justify-content:center;
   font-size:9px;font-weight:900;pointer-events:none}
 .mon.mrc{cursor:default}
-.mon.mrc img.sp{animation-duration:1.8s}
 .eggbay{position:absolute;left:50%;top:88%;width:50%;height:12%;border:2px solid var(--red);background:rgba(8,8,10,.7);
   display:flex;align-items:center;gap:8px;padding:4px 10px;cursor:pointer;z-index:2}
 .eggbay .cnt{flex:0 0 auto;font-weight:900;font-size:13px;min-width:26px;text-align:center;padding:1px 6px;
@@ -164,10 +164,10 @@ const TOKEN   = 'monster0244@';
 
 // ===== โซนในฟาร์ม (ตำแหน่งและขนาดเป็น % ของหน้าจอ) =====
 const ZONES = [
-  { key:'app',    type:'App',        label:'MONSTER APP',    logo:'app',    short:'APP',  box:{x:0,  y:0,  w:50, h:50} },
-  { key:'site',   type:'Micro site', label:'MONSTER SITE',   logo:'site',   short:'SITE', box:{x:50, y:0,  w:50, h:50} },
-  { key:'system', type:'System',     label:'MONSTER SYSTEM', logo:'system', short:'SYS',  box:{x:0,  y:50, w:50, h:50} },
-  { key:'others', type:'Others',     label:'MONSTER X',      logo:'x',      short:'X',    box:{x:50, y:50, w:50, h:38} },
+  { key:'app',    type:'App',        label:'MONSTER APP',    logo:'app',    short:'APP',  box:{x:0,  y:0,  w:50, h:50}, walk:{x0:.07,x1:.93,y0:.28,y1:.6} },
+  { key:'site',   type:'Micro site', label:'MONSTER SITE',   logo:'site',   short:'SITE', box:{x:50, y:0,  w:50, h:50}, walk:{x0:.07,x1:.93,y0:.3,y1:.6} },
+  { key:'system', type:'System',     label:'MONSTER SYSTEM', logo:'system', short:'SYS',  box:{x:0,  y:50, w:50, h:50}, walk:{x0:.07,x1:.93,y0:.2,y1:.94} },
+  { key:'others', type:'Others',     label:'MONSTER X',      logo:'x',      short:'X',    box:{x:50, y:50, w:50, h:38}, walk:{x0:.07,x1:.93,y0:.2,y1:.9} },
 ];
 const EGG_BAY = { x:50, y:88, w:50, h:12 };
 const ART_V = '3';
@@ -342,7 +342,9 @@ function layoutFarm() {
   let size = Infinity;
   cellsAll.forEach(c => {
     const n = Math.max(1, c.querySelectorAll('.mon:not(.mrc)').length);
-    size = Math.min(size, Math.sqrt(c.clientWidth * c.clientHeight / (n * 2.6)));
+    const w = ZONE_OF(c.parentElement.dataset.zone).walk;   // ขนาดคิดจากพื้นที่เดินจริงของโซน
+    const area = c.clientWidth * c.clientHeight * (w.x1 - w.x0) * (w.y1 - w.y0);
+    size = Math.min(size, Math.sqrt(area / (n * 2.6)));
   });
   MON_PX = Math.round(Math.max(34, Math.min(72, size)));
   cellsAll.forEach(c => {
@@ -359,20 +361,21 @@ function layoutFarm() {
   });
 }
 
-// เลือกจุดหมายที่อยู่ห่างจากมอนสเตอร์ตัวอื่นมากที่สุด (จากตัวเลือกสุ่ม 10 จุด)
+// เลือกจุดยืนในพื้นที่เดินของโซน (ไม่ทับกำแพงและอุปกรณ์) โดยห่างจากตัวอื่นให้มากที่สุด
 function pickSpot(cells, key, W, H) {
-  const m = MON_PX / 2 + 4;
+  const zone = ZONE_OF(cells.parentElement.dataset.zone);
+  const w = zone.walk;
   const others = [...cells.querySelectorAll('.mon:not(.mrc)')].map(e => e.dataset.key)
     .filter(k => k !== key && MOVE[k]).map(k => MOVE[k]);
-  let best = { x: W / 2, y: H / 2 }, bestD = -1;
-  for (let i = 0; i < 10; i++) {
-    const x = m + Math.random() * Math.max(1, W - 2 * m);
-    const y = m + Math.random() * Math.max(1, H - 2 * m);
+  let best = null, bestD = -1;
+  for (let i = 0; i < 12; i++) {
+    const fx = w.x0 + Math.random() * (w.x1 - w.x0);
+    const fy = w.y0 + Math.random() * (w.y1 - w.y0);
     let d = Infinity;
-    others.forEach(o => { d = Math.min(d, Math.hypot(o.fx * W - x, o.fy * H - y)); });
-    if (d > bestD) { bestD = d; best = { x, y }; }
+    others.forEach(o => { d = Math.min(d, Math.hypot((o.fx - fx) * W, (o.fy - fy) * H)); });
+    if (d > bestD) { bestD = d; best = { fx, fy }; }
   }
-  return { fx: best.x / W, fy: best.y / H };
+  return best;
 }
 
 let lastT = 0;
@@ -382,30 +385,39 @@ function tickFarm(t) {
   document.querySelectorAll('#lab .zone .cells').forEach(c => {
     const W = c.clientWidth, H = c.clientHeight;
     if (!W || !H) return;
+    const w = ZONE_OF(c.parentElement.dataset.zone).walk;
     c.querySelectorAll('.mon').forEach(el => {
       const key = el.dataset.key, st = MOVE[key];
       if (!st) return;
-      const isM = el.classList.contains('mrc');
-      const size = isM ? Math.round(MON_PX * 1.15) : MON_PX;
-      const m = size / 2 + 4;
+      const isM = !el.classList.contains('mrc');
+      const width = isM ? MON_PX : Math.round(MON_PX * 1.15);
+      const height = isM ? width * 216 / 204 : width * 180 / 119;   // สัดส่วนของภาพแต่ละชนิด
+      const speed = st.speed * (isM ? 1 : 0.85);
       if (st.pause > 0) {
         st.pause -= dt;
+        st.hop = 0;
       } else {
         if (st.tfx === null) { const g = pickSpot(c, key, W, H); st.tfx = g.fx; st.tfy = g.fy; }
         const x = st.fx * W, y = st.fy * H, tx = st.tfx * W, ty = st.tfy * H;
-        const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy), step = st.speed * dt * (isM ? 0.9 : 1);
+        const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy), step = speed * dt;
         if (d <= step || d < 1) {
           st.fx = st.tfx; st.fy = st.tfy; st.tfx = null; st.tfy = null;
           st.pause = 1.5 + Math.random() * 3;
+          st.hop = 0;
         } else {
           st.fx = (x + dx / d * step) / W;
           st.fy = (y + dy / d * step) / H;
+          // ก้าวเดิน: ยกตัวขึ้นเล็กน้อยทุกก้าว แล้วกลับลงพื้น (มีน้ำหนัก ไม่ลอย)
+          st.ph = (st.ph || 0) + dt * 9;
+          st.hop = height * 0.07 * Math.abs(Math.sin(st.ph));
         }
       }
-      const px = Math.min(Math.max(st.fx * W, m), Math.max(m, W - m));
-      const py = Math.min(Math.max(st.fy * H, m), Math.max(m, H - m));
-      st.fx = px / W; st.fy = py / H;
-      el.style.transform = `translate(${(px - size / 2).toFixed(1)}px,${(py - size / 2).toFixed(1)}px)`;
+      // ล็อกให้อยู่ในพื้นที่เดินเสมอ
+      st.fx = Math.min(Math.max(st.fx, w.x0 + width / 2 / W), w.x1 - width / 2 / W);
+      st.fy = Math.min(Math.max(st.fy, w.y0), w.y1);
+      const px = st.fx * W, py = st.fy * H;   // จุดที่เท้าแตะพื้น
+      el.style.transform = `translate(${(px - width / 2).toFixed(1)}px,${(py - height).toFixed(1)}px)`;
+      el.style.setProperty('--hop', (st.hop || 0).toFixed(1) + 'px');
     });
   });
   requestAnimationFrame(tickFarm);
