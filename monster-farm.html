@@ -208,14 +208,28 @@ async function load() {
   if (!API_URL) {
     document.getElementById('banner').classList.add('show');
     S = JSON.parse(JSON.stringify(DEMO));
-  } else {
-    S = await (await fetch(API_URL)).json();
+    renderAll();
+    return;
   }
+  // แสดงข้อมูลล่าสุดที่เก็บไว้ในเครื่องก่อนทันที แล้วค่อยโหลดข้อมูลจริงจากชีท
+  try {
+    const cached = localStorage.getItem('mf-cache');
+    if (cached) { S = JSON.parse(cached); renderAll(); }
+  } catch (e) {}
+  const fresh = await (await fetch(API_URL)).json();
+  S = fresh;
+  try { localStorage.setItem('mf-cache', JSON.stringify(fresh)); } catch (e) {}
   renderAll();
 }
 async function run(fn) {
   if (!API_URL) { alert('ยังไม่ได้ตั้งค่า API_URL จึงบันทึกไม่ได้'); return null; }
-  try { const r = await fn(); await load(); return r; }
+  try {
+    const r = await fn();
+    // การบันทึกทุกครั้งตอบกลับข้อมูลล่าสุดมาแล้ว จึงไม่ต้องโหลดซ้ำ
+    if (r && r.projects) { S = r; try { localStorage.setItem('mf-cache', JSON.stringify(r)); } catch (e) {} renderAll(); }
+    else await load();
+    return r;
+  }
   catch (e) { alert('ผิดพลาด: ' + e.message); return null; }
 }
 
@@ -294,6 +308,7 @@ function eggSVG(color) {
 }
 
 // ---------- ฟาร์ม: มอนสเตอร์เดินช้าๆ ภายในโซน และ Mr.C เดินคุมทุกโซน ----------
+const ZONE_OF = key => ZONES.find(z => z.key === key);
 let MON_PX = 56;                 // ขนาดมอนสเตอร์ (px) เท่ากันทุกตัว ปรับตามพื้นที่หน้าจอ
 const MOVE = {};                 // key -> สถานะการเดิน (ตำแหน่งเป็นสัดส่วน 0..1 ของโซน)
 
