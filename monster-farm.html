@@ -72,6 +72,11 @@ section[hidden]{display:none}
 /* ปัดซ้ายเพื่อลบ */
 .swipe{position:relative;overflow:hidden;border-radius:10px;margin-bottom:8px;
   transition:height .25s ease,margin-bottom .25s ease,opacity .2s ease}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;width:min(92vw,400px);background:#000;
+  border:2px solid var(--red);color:#fff;padding:10px 12px;border-radius:10px;display:none;align-items:center;
+  justify-content:space-between;gap:10px;z-index:60;font-size:14px;box-sizing:border-box}
+#toast.show{display:flex}
+#toast button{background:none;border:0;color:#ffd0d0;font-weight:800;font-family:inherit;font-size:14px;cursor:pointer;padding:6px}
 .swipe.gone{height:0!important;margin-bottom:0;opacity:0;pointer-events:none}
 .swipe .del{position:absolute;right:0;top:0;bottom:0;width:90px;background:var(--red);color:#fff;border:0;
   font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
@@ -500,6 +505,44 @@ function bindSwipe(wrap, onTap, onDelete) {
   card.addEventListener('pointercancel', end);
   del.onclick = e => { e.stopPropagation(); onDelete(wrap); };
 }
+// ลบแบบมีปุ่มย้อนกลับ: ไม่มี confirm() และไม่รอเซิร์ฟเวอร์ก่อนขยับ
+let pending = null;
+function flushPending() {
+  const p = pending;
+  if (!p) return;
+  pending = null;
+  clearTimeout(p.timer);
+  document.getElementById('toast').classList.remove('show');
+  p.commit();
+}
+function queueDelete(msg, restore, send) {
+  flushPending();
+  const p = { timer: null, restore, send };
+  p.commit = async () => {
+    try {
+      const r = await p.send();
+      S = r;
+      try { localStorage.setItem('mf-cache', JSON.stringify(r)); } catch (e) {}
+      renderAll();
+    } catch (e) {
+      p.restore();
+      alert('ลบไม่สำเร็จ: ' + e.message);
+    }
+  };
+  p.timer = setTimeout(() => { if (pending === p) flushPending(); }, 4000);
+  pending = p;
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastUndo').onclick = () => {
+    if (pending !== p) return;
+    clearTimeout(p.timer);
+    pending = null;
+    document.getElementById('toast').classList.remove('show');
+    p.restore();
+  };
+  document.getElementById('toast').classList.add('show');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushPending(); });
+
 // ยุบแถวออกทันทีเพื่อให้รู้สึกลื่น ส่วนการบันทึกไปทำเบื้องหลัง
 function collapseRow(wrap) {
   if (openSwipe === wrap) openSwipe = null;
@@ -532,13 +575,12 @@ function renderRegister() {
   list.querySelectorAll('.swipe').forEach(w => {
     const code = w.dataset.code;
     const p = S.projects.find(x => x.code === code) || {};
-    bindSwipe(w, () => openDetail(code), async wrap => {
-      if (!confirm(`ลบ ${code} · ${p.name || ''} ?`)) return;
+    bindSwipe(w, () => openDetail(code), wrap => {
       const prev = S.projects;
       S.projects = prev.filter(x => x.code !== code);
       collapseRow(wrap);
-      const r = await run(() => api('deleteMonster', { code }));
-      if (!r) { S.projects = prev; renderRegister(); }
+      queueDelete(`ลบ ${code} · ${p.name || ''} แล้ว`, () => { S.projects = prev; renderRegister(); },
+        () => api('deleteMonster', { code }));
     });
   });
 }
@@ -700,13 +742,12 @@ function renderEggRoom() {
   document.querySelectorAll('#eggList .swipe').forEach(w => {
     const id = w.dataset.id;
     const i = S.ideas.find(x => String(x.ID) === id) || {};
-    bindSwipe(w, () => openIdea(id), async wrap => {
-      if (!confirm(`ลบไข่ "${i.Name || ''}" ?`)) return;
+    bindSwipe(w, () => openIdea(id), wrap => {
       const prev = S.ideas;
       S.ideas = prev.filter(x => String(x.ID) !== String(id));
       collapseRow(wrap);
-      const r = await run(() => api('deleteIdea', { id }));
-      if (!r) { S.ideas = prev; renderEggRoom(); }
+      queueDelete(`ลบไข่ "${i.Name || ''}" แล้ว`, () => { S.ideas = prev; renderEggRoom(); },
+        () => api('deleteIdea', { id }));
     });
   });
 }
@@ -766,5 +807,6 @@ document.getElementById('reload').onclick = load;
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); }));
 load();
 </script>
+<div id="toast"><span id="toastMsg"></span><button id="toastUndo" type="button">ย้อนกลับ</button></div>
 </body>
 </html>
