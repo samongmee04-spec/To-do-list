@@ -70,10 +70,13 @@ section[hidden]{display:none}
 .card .body b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card small{color:var(--gray);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* ปัดซ้ายเพื่อลบ */
-.swipe{position:relative;overflow:hidden;border-radius:10px;margin-bottom:8px}
+.swipe{position:relative;overflow:hidden;border-radius:10px;margin-bottom:8px;
+  transition:height .25s ease,margin-bottom .25s ease,opacity .2s ease}
+.swipe.gone{height:0!important;margin-bottom:0;opacity:0;pointer-events:none}
 .swipe .del{position:absolute;right:0;top:0;bottom:0;width:90px;background:var(--red);color:#fff;border:0;
   font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
-.swipe .card,.swipe .eggcard{margin:0;position:relative;z-index:1;touch-action:pan-y}
+.swipe .card,.swipe .eggcard{margin:0;position:relative;z-index:1;touch-action:pan-y;will-change:transform;
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .swipe .del{z-index:0}
 
 /* ---------- แท็ก / ปุ่ม / ฟอร์ม ---------- */
@@ -459,30 +462,51 @@ window.addEventListener('resize', layoutFarm);
 
 // ---------- ทะเบียน (Register) ----------
 // ปัดซ้ายเพื่อแสดงปุ่มลบ, แตะการ์ดเพื่อเปิดรายละเอียด (ถ้าเปิดปุ่มลบอยู่ แตะจะปิดแทน)
+const SWIPE_W = 90;
+let openSwipe = null; // แถวที่เปิดปุ่มลบอยู่ (เปิดได้ทีละแถว)
 function bindSwipe(wrap, onTap, onDelete) {
   const card = wrap.querySelector('.card, .eggcard'), del = wrap.querySelector('.del');
-  const W = 90;
-  let sx = 0, dx = 0, open = false, dragging = false, moved = false;
-  const set = (x, anim) => { card.style.transition = anim ? 'transform .2s' : 'none'; card.style.transform = `translateX(${x}px)`; };
-  card.addEventListener('pointerdown', e => { sx = e.clientX; dx = 0; dragging = true; moved = false; card.setPointerCapture(e.pointerId); });
-  card.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    dx = e.clientX - sx;
-    if (Math.abs(dx) > 6) moved = true;
-    if (moved) set(Math.max(-W, Math.min(0, (open ? -W : 0) + dx)), false);
+  let id = null, x0 = 0, base = 0, dx = 0, moved = false;
+  const place = (x, anim) => {
+    card.style.transition = anim ? 'transform .25s cubic-bezier(.2,.8,.2,1)' : 'none';
+    card.style.transform = `translate3d(${x}px,0,0)`;
+  };
+  const close = () => { place(0, true); if (openSwipe === wrap) openSwipe = null; };
+  const open = () => { if (openSwipe && openSwipe !== wrap) openSwipe.__close(); place(-SWIPE_W, true); openSwipe = wrap; };
+  wrap.__close = close;
+  card.addEventListener('pointerdown', e => {
+    if (id !== null) return;
+    id = e.pointerId; x0 = e.clientX; base = openSwipe === wrap ? -SWIPE_W : 0; dx = 0; moved = false;
+    try { card.setPointerCapture(id); } catch (_) {}
   });
-  card.addEventListener('pointerup', () => {
-    if (!dragging) return;
-    dragging = false;
+  card.addEventListener('pointermove', e => {
+    if (id === null || e.pointerId !== id) return;
+    dx = e.clientX - x0;
+    if (!moved && Math.abs(dx) > 8) moved = true;
+    if (moved) place(Math.max(-SWIPE_W, Math.min(0, base + dx)), false);
+  });
+  const end = e => {
+    if (id === null || e.pointerId !== id) return;
+    id = null;
     if (!moved) {
-      if (open) { open = false; set(0, true); } else onTap();
+      if (openSwipe === wrap) close();
+      else if (openSwipe) openSwipe.__close();
+      else onTap();
       return;
     }
-    open = (open ? -W : 0) + dx < -W / 2;
-    set(open ? -W : 0, true);
-  });
-  card.addEventListener('pointercancel', () => { dragging = false; open = false; set(0, true); });
-  del.onclick = () => onDelete();
+    (base + dx < -SWIPE_W / 2) ? open() : close();
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  del.onclick = e => { e.stopPropagation(); onDelete(wrap); };
+}
+// ยุบแถวออกทันทีเพื่อให้รู้สึกลื่น ส่วนการบันทึกไปทำเบื้องหลัง
+function collapseRow(wrap) {
+  if (openSwipe === wrap) openSwipe = null;
+  wrap.style.height = wrap.offsetHeight + 'px';
+  void wrap.offsetHeight;
+  wrap.classList.add('gone');
+  setTimeout(() => wrap.remove(), 260);
 }
 
 function renderRegister() {
@@ -508,9 +532,13 @@ function renderRegister() {
   list.querySelectorAll('.swipe').forEach(w => {
     const code = w.dataset.code;
     const p = S.projects.find(x => x.code === code) || {};
-    bindSwipe(w, () => openDetail(code), async () => {
+    bindSwipe(w, () => openDetail(code), async wrap => {
       if (!confirm(`ลบ ${code} · ${p.name || ''} ?`)) return;
-      await run(() => api('deleteMonster', { code }));
+      const prev = S.projects;
+      S.projects = prev.filter(x => x.code !== code);
+      collapseRow(wrap);
+      const r = await run(() => api('deleteMonster', { code }));
+      if (!r) { S.projects = prev; renderRegister(); }
     });
   });
 }
@@ -672,9 +700,13 @@ function renderEggRoom() {
   document.querySelectorAll('#eggList .swipe').forEach(w => {
     const id = w.dataset.id;
     const i = S.ideas.find(x => String(x.ID) === id) || {};
-    bindSwipe(w, () => openIdea(id), async () => {
+    bindSwipe(w, () => openIdea(id), async wrap => {
       if (!confirm(`ลบไข่ "${i.Name || ''}" ?`)) return;
-      await run(() => api('deleteIdea', { id }));
+      const prev = S.ideas;
+      S.ideas = prev.filter(x => String(x.ID) !== String(id));
+      collapseRow(wrap);
+      const r = await run(() => api('deleteIdea', { id }));
+      if (!r) { S.ideas = prev; renderEggRoom(); }
     });
   });
 }
