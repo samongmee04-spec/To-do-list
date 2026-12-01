@@ -262,7 +262,7 @@ function monHTML(p) {
   const ph = phaseOf(p.code);
   const sp = speciesOf(p.code, p.type);
   let logo = '';
-  if (ph >= 1) logo = m.Logo ? `<img class="logo" src="${m.Logo}" alt="">` : '<span class="logo-fb">M</span>';
+  if (ph >= 1) logo = logoUrl(m.Logo) ? `<img class="logo" src="${logoUrl(m.Logo)}" alt="">` : '<span class="logo-fb">M</span>';
   return `<img class="sp" src="assets/farm/${sp}/${ph}.webp?v=${ART_V}" alt="" loading="lazy" style="filter:${spriteFilter(p.code, m)}">${logo}`;
 }
 // อ่านไฟล์รูปโลโก้ แล้วย่อเป็น 96x96 PNG (data URL) เพื่อเก็บในชีท
@@ -285,7 +285,13 @@ function readLogo(file) {
 }
 // แสดงตัวอย่างโลโก้ในฟอร์ม (ไม่มีรูปจะเป็นตัว M)
 function logoPreviewHTML(logo) {
-  return logo ? `<img src="${logo}" alt="">` : 'M';
+  const u = logoUrl(logo);
+  return u ? `<img src="${u}" alt="">` : 'M';
+}
+// โลโก้เก็บเป็นไฟล์ใน Drive (ชีทเก็บแค่รหัสไฟล์) ส่วนรูปที่เพิ่งเลือกยังเป็น data URL อยู่
+function logoUrl(v) {
+  if (!v) return '';
+  return String(v).indexOf('data:') === 0 ? v : 'https://lh3.googleusercontent.com/d/' + v;
 }
 
 // ---------- ไข่ (วาดเป็นพิกเซล เปลี่ยนสีได้) ----------
