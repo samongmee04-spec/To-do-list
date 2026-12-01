@@ -73,7 +73,8 @@ section[hidden]{display:none}
 .swipe{position:relative;overflow:hidden;border-radius:10px;margin-bottom:8px}
 .swipe .del{position:absolute;right:0;top:0;bottom:0;width:90px;background:var(--red);color:#fff;border:0;
   font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
-.swipe .card{margin:0}
+.swipe .card,.swipe .eggcard{margin:0;position:relative;z-index:1;touch-action:pan-y}
+.swipe .del{z-index:0}
 
 /* ---------- แท็ก / ปุ่ม / ฟอร์ม ---------- */
 .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;color:var(--gray);margin:2px 4px 2px 0}
@@ -100,7 +101,7 @@ textarea{resize:vertical}
 .screen .top h2{margin:0;flex:1;font-size:16px;letter-spacing:2px}
 .screen .scroll{flex:1;overflow:auto;padding:12px;background:#141418 url(assets/farm/lab/egg.webp) center/cover no-repeat}
 .eggcard{background:rgba(23,23,28,.94);border:2px solid var(--line);border-radius:10px;padding:10px;display:flex;gap:12px;
-  align-items:center;cursor:pointer;width:100%}
+  align-items:center;cursor:pointer;width:100%;position:relative}
 .eggcard svg{width:56px;height:56px;flex:0 0 56px}
 .eggbig{display:flex;justify-content:center;margin:6px 0 4px}
 .eggbig svg{width:150px;height:150px}
@@ -459,7 +460,7 @@ window.addEventListener('resize', layoutFarm);
 // ---------- ทะเบียน (Register) ----------
 // ปัดซ้ายเพื่อแสดงปุ่มลบ, แตะการ์ดเพื่อเปิดรายละเอียด (ถ้าเปิดปุ่มลบอยู่ แตะจะปิดแทน)
 function bindSwipe(wrap, onTap, onDelete) {
-  const card = wrap.querySelector('.card'), del = wrap.querySelector('.del');
+  const card = wrap.querySelector('.card, .eggcard'), del = wrap.querySelector('.del');
   const W = 90;
   let sx = 0, dx = 0, open = false, dragging = false, moved = false;
   const set = (x, anim) => { card.style.transition = anim ? 'transform .2s' : 'none'; card.style.transform = `translateX(${x}px)`; };
