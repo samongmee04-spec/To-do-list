@@ -567,6 +567,23 @@ function getHidden() { try { return new Set(JSON.parse(localStorage.getItem(HIDD
 function setHidden(set) { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...set])); } catch (e) {} }
 function hideCode(code, on) { const h = getHidden(); on ? h.add(code) : h.delete(code); setHidden(h); }
 
+// โซนที่เปลี่ยนเองเก็บไว้ในเครื่องนี้ด้วย จึงเห็นผลทันทีแม้เซิร์ฟเวอร์ยังไม่รองรับการเปลี่ยนโซน
+// เก็บเป็น { code: { type: โซนใหม่, from: โซนในชีทตอนที่เปลี่ยน } } ถ้าชีทเปลี่ยนไปจาก from แล้ว ใช้ค่าในชีทแทน
+const ZONE_KEY = 'mf-zone';
+function getZoneOv() { try { return JSON.parse(localStorage.getItem(ZONE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function setZoneOv(o) { try { localStorage.setItem(ZONE_KEY, JSON.stringify(o)); } catch (e) {} }
+function applyZoneOv() {
+  const o = getZoneOv();
+  let changed = false;
+  (S.projects || []).forEach(p => {
+    if (p._srvType === undefined) p._srvType = p.type;
+    const v = o[p.code];
+    if (v && p._srvType === v.from) p.type = v.type;
+    else { p.type = p._srvType; if (v) { delete o[p.code]; changed = true; } }
+  });
+  if (changed) setZoneOv(o);
+}
+
 // ยุบแถวออกทันทีเพื่อให้รู้สึกลื่น ส่วนการบันทึกไปทำเบื้องหลัง
 function collapseRow(wrap) {
   if (openSwipe === wrap) openSwipe = null;
@@ -654,6 +671,8 @@ function openEditor(code) {
     <div class="big" style="height:150px"><div class="mon" id="ePreview" style="width:auto">${monHTML({ ...p })}</div></div>
     <label>เฟสการเติบโต</label>
     <select id="ePhase">${PHASE_NAME.map((n,i) => `<option value="${i}" ${i===ph?'selected':''}>${n}</option>`).join('')}</select>
+    <label>โซน</label>
+    <select id="eZone">${ZONES.map(z => `<option value="${esc(z.type)}" ${z.key===zoneOfType(p.type).key?'selected':''}>${esc(z.label)} (${esc(z.type)})</option>`).join('')}</select>
     <label>สีมอนสเตอร์ (เลื่อนเพื่อเปลี่ยนโทนสี)</label>
     <div class="swrow"><input id="eHue" type="range" min="0" max="360" step="1" value="${hue ?? 0}" style="flex:1">
       <label style="margin:0;display:flex;gap:4px;align-items:center"><input id="eAuto" type="checkbox" ${hue === null ? 'checked' : ''}> ใช้สีเริ่มต้น</label></div>
@@ -684,11 +703,31 @@ function openEditor(code) {
   document.getElementById('eCancel').onclick = () => document.getElementById('editor').classList.remove('show');
   document.getElementById('eSave').onclick = async () => {
     const color = document.getElementById('eAuto').checked ? '' : document.getElementById('eHue').value;
+    const newType = document.getElementById('eZone').value;
+    const zoneChanged = zoneOfType(newType).key !== zoneOfType(p.type).key;
+    const srvType = p._srvType !== undefined ? p._srvType : p.type;
+    const style = { code, color, url: document.getElementById('eUrl').value.trim(), logo };
+    if (zoneChanged) {
+      style.type = newType;
+      // ย้ายโซนแล้วหน้าตามอนสเตอร์ยังเหมือนเดิม
+      style.species = speciesOf(code, p.type);
+    }
     const r = await run(async () => {
       await api('setPhase', { code, phase: Number(document.getElementById('ePhase').value), note: document.getElementById('eNote').value });
-      return api('setStyle', { code, color, url: document.getElementById('eUrl').value.trim(), logo });
+      return api('setStyle', style);
     });
-    if (r !== null) document.getElementById('editor').classList.remove('show');
+    if (r === null) return;
+    if (zoneChanged) {
+      // ถ้าชีทยังไม่ได้เปลี่ยนโซน (เซิร์ฟเวอร์รุ่นเก่า) ให้จำโซนใหม่ไว้ในเครื่องนี้
+      const fresh = (r.projects || []).find(x => x.code === code);
+      const o = getZoneOv();
+      const freshType = fresh ? (fresh._srvType !== undefined ? fresh._srvType : fresh.type) : undefined;
+      if (fresh && freshType === srvType && srvType !== newType) { o[code] = { type: newType, from: srvType }; setZoneOv(o); }
+      else if (o[code]) { delete o[code]; setZoneOv(o); }
+      renderAll();
+      showNote(`ย้าย ${code} ไปโซน ${zoneOfType(newType).label} แล้ว`);
+    }
+    document.getElementById('editor').classList.remove('show');
   };
 }
 
@@ -836,7 +875,7 @@ function openIdea(id) {
   };
 }
 
-function renderAll() { const h = getHidden(); S.projects = (S.projects || []).filter(p => !h.has(p.code)); S.ideas = getEggs(); renderFarm(); renderRegister(); if (document.getElementById('eggRoom').classList.contains('show')) renderEggRoom(); }
+function renderAll() { const h = getHidden(); S.projects = (S.projects || []).filter(p => !h.has(p.code)); applyZoneOv(); S.ideas = getEggs(); renderFarm(); renderRegister(); if (document.getElementById('eggRoom').classList.contains('show')) renderEggRoom(); }
 
 // ---------- ปุ่มทั่วไป ----------
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {

@@ -118,9 +118,22 @@ function setStyle_(b) {
     patch.Logo = saveLogo_(b.code, patch.Logo);
     if (old && old !== patch.Logo) trashLogo_(old);
   }
+  if (b.type !== undefined && String(b.type).trim() !== '') {
+    patch.Type = String(b.type).trim();
+    setProjectType_(b.code, patch.Type);   // zone on the farm comes from the Project tab (column E)
+  }
   upsertMonster_(b.code, patch);
   log_(b.code, 'style', '', '', Object.keys(patch).join(','));
   return {};
+}
+
+// Change a monster's zone = its Type in the Project tab (column E)
+function setProjectType_(code, type) {
+  const proj = SpreadsheetApp.getActive().getSheetByName(PROJECT_SHEET);
+  const data = proj.getDataRange().getValues();
+  for (let i = 3; i < data.length; i++) {
+    if (String(data[i][1]).trim() === code) { proj.getRange(i + 1, 5).setValue(type); return; }
+  }
 }
 
 function findMonster_(code) {
