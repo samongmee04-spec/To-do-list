@@ -244,7 +244,7 @@ function monHTML(p) {
   const logo = ph >= 1
     ? `<img class="logo" src="assets/farm/logos/${z.logo}.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span class="logo-fb">${z.short}</span>`
     : '';
-  return `<img class="sp" src="assets/farm/${sp}/${ph}.webp" alt="" loading="lazy" style="filter:${spriteFilter(p.code, m)}">${logo}`;
+  return `<img class="sp" src="assets/farm/${sp}/${ph}.webp?v=${ART_V}" alt="" loading="lazy" style="filter:${spriteFilter(p.code, m)}">${logo}`;
 }
 
 // ---------- ไข่ (วาดเป็นพิกเซล เปลี่ยนสีได้) ----------
@@ -353,7 +353,7 @@ function renderRegister() {
   list.querySelectorAll('.mon-thumb').forEach(t => {
     const p = S.projects.find(x => x.code === t.dataset.code);
     const sp = speciesOf(p.code, p.type), ph = phaseOf(p.code);
-    t.innerHTML = `<img src="assets/farm/${sp}/${ph}.webp" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain;filter:${spriteFilter(p.code, monsterOf(p.code) || {})}">`;
+    t.innerHTML = `<img src="assets/farm/${sp}/${ph}.webp?v=${ART_V}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain;filter:${spriteFilter(p.code, monsterOf(p.code) || {})}">`;
   });
   list.querySelectorAll('.card').forEach(c => c.onclick = () => openDetail(c.dataset.code));
 }
