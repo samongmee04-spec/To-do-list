@@ -532,12 +532,14 @@ function queueDelete(msg, restore, send) {
       renderAll();
     } catch (e) {
       p.restore();
-      alert('ลบไม่สำเร็จ: ' + e.message);
+      showNote('ลบไม่สำเร็จ: ' + e.message);
     }
   };
   p.timer = setTimeout(() => { if (pending === p) flushPending(); }, 4000);
   pending = p;
   document.getElementById('toastMsg').textContent = msg;
+  clearTimeout(showNote.timer);
+  document.getElementById('toastUndo').style.display = '';
   document.getElementById('toastUndo').onclick = () => {
     if (pending !== p) return;
     clearTimeout(p.timer);
@@ -548,6 +550,22 @@ function queueDelete(msg, restore, send) {
   document.getElementById('toast').classList.add('show');
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushPending(); });
+// ข้อความแจ้งสั้น ๆ แบบไม่ต้องกด OK
+function showNote(msg) {
+  flushPending();
+  const t = document.getElementById('toast'), u = document.getElementById('toastUndo');
+  document.getElementById('toastMsg').textContent = msg;
+  u.style.display = 'none';
+  t.classList.add('show');
+  clearTimeout(showNote.timer);
+  showNote.timer = setTimeout(() => { t.classList.remove('show'); u.style.display = ''; }, 3000);
+}
+
+// มอนสเตอร์ที่ลบแล้วเก็บไว้ในเครื่องนี้ (เหมือนไข่) จึงลบได้ทันทีแม้เซิร์ฟเวอร์ยังไม่รองรับ
+const HIDDEN_KEY = 'mf-hidden';
+function getHidden() { try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]')); } catch (e) { return new Set(); } }
+function setHidden(set) { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...set])); } catch (e) {} }
+function hideCode(code, on) { const h = getHidden(); on ? h.add(code) : h.delete(code); setHidden(h); }
 
 // ยุบแถวออกทันทีเพื่อให้รู้สึกลื่น ส่วนการบันทึกไปทำเบื้องหลัง
 function collapseRow(wrap) {
@@ -583,10 +601,16 @@ function renderRegister() {
     const p = S.projects.find(x => x.code === code) || {};
     bindSwipe(w, () => openDetail(code), wrap => {
       const prev = S.projects;
+      hideCode(code, true);
       S.projects = prev.filter(x => x.code !== code);
       collapseRow(wrap);
-      queueDelete(`ลบ ${code} · ${p.name || ''} แล้ว`, () => { S.projects = prev; renderRegister(); },
-        () => api('deleteMonster', { code }));
+      queueDelete(`ลบ ${code} · ${p.name || ''} แล้ว`, () => { hideCode(code, false); S.projects = prev; renderAll(); },
+        async () => {
+          // ลองลบในชีทด้วย ถ้าไม่สำเร็จก็ยังซ่อนไว้ในเครื่องนี้ ไม่ต้องแจ้งเตือน
+          if (!API_URL) return S;
+          try { const r = await api('deleteMonster', { code }); hideCode(code, false); return r; }
+          catch (e) { console.warn('deleteMonster:', e.message); return S; }
+        });
     });
   });
 }
@@ -812,7 +836,7 @@ function openIdea(id) {
   };
 }
 
-function renderAll() { S.ideas = getEggs(); renderFarm(); renderRegister(); if (document.getElementById('eggRoom').classList.contains('show')) renderEggRoom(); }
+function renderAll() { const h = getHidden(); S.projects = (S.projects || []).filter(p => !h.has(p.code)); S.ideas = getEggs(); renderFarm(); renderRegister(); if (document.getElementById('eggRoom').classList.contains('show')) renderEggRoom(); }
 
 // ---------- ปุ่มทั่วไป ----------
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
