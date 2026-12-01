@@ -159,6 +159,8 @@ const ZONES = [
   { key:'others', type:'Others',     label:'MONSTER X',      logo:'x',      short:'X',    box:{x:50, y:50, w:50, h:38} },
 ];
 const EGG_BAY = { x:50, y:88, w:50, h:12 };
+// เลขเวอร์ชันของภาพสไปรต์: เปลี่ยนเลขนี้เมื่อเปลี่ยนภาพ เพื่อให้มือถือโหลดภาพใหม่ (ไม่ใช้แคชเดิม)
+const ART_V = '3';
 const PHASE_NAME  = ['EGG','BABY','CHILD','ADULT'];
 const PHASE_RATIO = [0.6, 0.73, 0.86, 1];   // สัดส่วนขนาดในช่องของแต่ละเฟส
 const EGG_SWATCHES = ['#f2f2f2','#9b9ba6','#2a2a30','#e0353a','#f5c542','#4fb3a9'];
@@ -409,7 +411,7 @@ function openEditor(code) {
     const auto = document.getElementById('eAuto').checked;
     const sp = document.getElementById('eSpecies').value || speciesOf(code, p.type);
     const img = document.querySelector('#ePreview img.sp');
-    img.src = `assets/farm/${sp}/${document.getElementById('ePhase').value}.webp`;
+    img.src = `assets/farm/${sp}/${document.getElementById('ePhase').value}.webp?v=${ART_V}`;
     img.style.filter = auto ? spriteFilter(code, { Species: sp }) : `hue-rotate(${document.getElementById('eHue').value}deg)`;
   };
   ['eSpecies','ePhase','eHue','eAuto'].forEach(id => document.getElementById(id).addEventListener('input', preview));
