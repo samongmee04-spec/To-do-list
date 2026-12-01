@@ -1,10 +1,10 @@
 // ===== Monster Farm backend (Google Apps Script bound to sheet "Pure_Life") =====
-// วิธีตั้งค่า (ทำครั้งเดียว):
-// 1) เปิดชีท Pure_Life → Extensions → Apps Script → วางโค้ดนี้ทั้งหมดแทนของเดิม
-// 2) แก้ค่า SECRET ด้านล่างเป็นรหัสลับของคุณเอง
-// 3) Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone → Deploy
-// 4) คัดลอก Web app URL ไปวางในไฟล์ monster-farm.html ที่ตัวแปร API_URL
-// 5) รัน setupSheets() หนึ่งครั้งจากเมนู Run เพื่อสร้างหัวตารางให้ครบ (ถ้ายังไม่มี)
+// Setup (one time):
+// 1) Open sheet Pure_Life -> Extensions -> Apps Script, paste this whole code over the old one
+// 2) Set SECRET below to your own secret
+// 3) Deploy -> New deployment -> Web app -> Execute as: Me, Who has access: Anyone -> Deploy
+// 4) Copy the Web app URL into monster-farm.html as API_URL
+// 5) Run setupSheets() once from the Run menu to create the headers
 
 const SECRET = 'CHANGE_ME';
 const PROJECT_SHEET = 'Project';
@@ -54,12 +54,12 @@ function doPost(e) {
   }
 }
 
-// ---------- อ่านข้อมูลทั้งหมด ----------
+// ---------- Read all data ----------
 function readAll_() {
   const ss = SpreadsheetApp.getActive();
   const proj = ss.getSheetByName(PROJECT_SHEET).getDataRange().getValues();
   const projects = [];
-  proj.slice(3).forEach(r => {           // แถว 4 ลงไปคือข้อมูลโปรเจกต์
+  proj.slice(3).forEach(r => {           // rows from 4 down are project data
     const code = String(r[1] || '').trim();
     if (!code) return;
     projects.push({ no: r[0], code, name: String(r[2] || ''), type: String(r[4] || ''), desc: String(r[6] || ''), birthday: fmtDate_(r[7]) });
@@ -75,7 +75,7 @@ function rows_(name, headers) {
     .map(r => { const o = {}; headers.forEach((h, i) => o[h] = r[i]); return o; });
 }
 
-// ---------- เขียนข้อมูล ----------
+// ---------- Write data ----------
 function upsertMonster_(code, patch) {
   const sh = SpreadsheetApp.getActive().getSheetByName(MONSTERS);
   const data = sh.getDataRange().getValues();
@@ -137,17 +137,17 @@ function updateIdea_(b) {
       return {};
     }
   }
-  throw new Error('ไม่พบไข่ ' + b.id);
+  throw new Error('Egg not found ' + b.id);
 }
 
-// ฟักไข่ = สร้างรหัสโปรเจกต์ใหม่ต่อจากเดิม, เพิ่มแถวในแท็บ Project และตั้งเป็น Baby
+// Hatch egg = create a new project code, add a row in the Project tab, set phase to Baby
 function hatchIdea_(b) {
   const ss = SpreadsheetApp.getActive();
   const ideas = ss.getSheetByName(IDEAS);
   const data = ideas.getDataRange().getValues();
   let idx = -1;
   for (let i = 1; i < data.length; i++) if (String(data[i][0]) === b.id) { idx = i; break; }
-  if (idx < 0) throw new Error('ไม่พบไข่ ' + b.id);
+  if (idx < 0) throw new Error('Egg not found ' + b.id);
   const idea = data[idx];
 
   const proj = ss.getSheetByName(PROJECT_SHEET);
