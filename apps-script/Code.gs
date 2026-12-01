@@ -11,7 +11,8 @@ const PROJECT_SHEET = 'Project';
 const MONSTERS = 'Monsters';
 const IDEAS = 'Ideas';
 const HISTORY = 'History';
-const PHASE_NAMES = ['EGG', 'BABY', 'CHILD', 'ADULT', 'PERFECT'];
+const PHASE_NAMES = ['EGG', 'BABY', 'CHILD', 'ADULT'];
+const MAX_PHASE = PHASE_NAMES.length - 1;
 const MON_HEADERS = ['Code', 'Name', 'Type', 'Species', 'IconFileId', 'Outfit', 'Color', 'Phase', 'Note', 'Url'];
 const IDEA_HEADERS = ['ID', 'Name', 'Type', 'Note', 'Created', 'Status', 'Color'];
 const HIST_HEADERS = ['Time', 'Code', 'Action', 'From', 'To', 'Note'];
@@ -95,7 +96,7 @@ function log_(code, action, from, to, note) {
 
 function setPhase_(b) {
   const cur = findMonster_(b.code);
-  const phase = Math.max(0, Math.min(4, Number(b.phase)));
+  const phase = Math.max(0, Math.min(MAX_PHASE, Number(b.phase)));
   upsertMonster_(b.code, { Phase: phase, Note: b.note !== undefined ? b.note : (cur ? cur.Note : '') });
   log_(b.code, 'phase', cur ? cur.Phase : '', phase, b.note || '');
   return {};

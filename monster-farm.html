@@ -152,8 +152,8 @@ const ZONES = [
   { key:'others', type:'Others',     label:'MONSTER X',      logo:'x',      short:'X',    box:{x:50, y:50, w:50, h:38} },
 ];
 const EGG_BAY = { x:50, y:88, w:50, h:12 };
-const PHASE_NAME  = ['EGG','BABY','CHILD','ADULT','PERFECT'];
-const PHASE_RATIO = [0.6, 0.7, 0.8, 0.9, 1];   // สัดส่วนขนาดในช่องของแต่ละเฟส
+const PHASE_NAME  = ['EGG','BABY','CHILD','ADULT'];
+const PHASE_RATIO = [0.6, 0.73, 0.86, 1];   // สัดส่วนขนาดในช่องของแต่ละเฟส
 const EGG_SWATCHES = ['#f2f2f2','#9b9ba6','#2a2a30','#e0353a','#f5c542','#4fb3a9'];
 
 let S = { projects:[], monsters:[], ideas:[], history:[] };
@@ -165,7 +165,7 @@ const DEMO = {
     {no:13,code:'P13',name:'P mass',type:'Others',desc:'Automatic post on Youtube'},
     {no:14,code:'P14',name:'PhaTaem',type:'System',desc:'Automatic post on Youtube'},
   ],
-  monsters:[{Code:'P2',Phase:4,Species:'fire'},{Code:'P6',Phase:3},{Code:'P1',Phase:2}],
+  monsters:[{Code:'P2',Phase:3,Species:'fire'},{Code:'P6',Phase:3},{Code:'P1',Phase:2}],
   ideas:[{ID:'demo1',Name:'AI Team Chat',Type:'App',Note:'ห้องแชททีม AI',Status:'egg',Color:'#f2f2f2'}],
   history:[]
 };
@@ -207,7 +207,7 @@ async function run(fn) {
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function hash(str) { let h=2166136261; for (const c of str) { h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
 function monsterOf(code) { return S.monsters.find(m => String(m.Code) === code) || null; }
-function phaseOf(code) { const m = monsterOf(code); return m ? Math.max(0, Math.min(4, Number(m.Phase) || 0)) : 0; }
+function phaseOf(code) { const m = monsterOf(code); return m ? Math.max(0, Math.min(3, Number(m.Phase) || 0)) : 0; }
 function zoneOfType(type) { return ZONES.find(z => z.type === type) || ZONES[3]; }
 function projectsIn(zone) { return S.projects.filter(p => zoneOfType(p.type).key === zone.key); }
 function speciesOf(code, type) {
