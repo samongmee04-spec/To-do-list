@@ -13,7 +13,7 @@ const IDEAS = 'Ideas';
 const HISTORY = 'History';
 const PHASE_NAMES = ['EGG', 'BABY', 'CHILD', 'ADULT'];
 const MAX_PHASE = PHASE_NAMES.length - 1;
-const MON_HEADERS = ['Code', 'Name', 'Type', 'Species', 'IconFileId', 'Outfit', 'Color', 'Phase', 'Note', 'Url'];
+const MON_HEADERS = ['Code', 'Name', 'Type', 'Species', 'IconFileId', 'Outfit', 'Color', 'Phase', 'Note', 'Url', 'Logo'];
 const IDEA_HEADERS = ['ID', 'Name', 'Type', 'Note', 'Created', 'Status', 'Color'];
 const HIST_HEADERS = ['Time', 'Code', 'Action', 'From', 'To', 'Note'];
 
@@ -44,6 +44,9 @@ function doPost(e) {
       case 'addIdea':    result = addIdea_(body); break;
       case 'updateIdea': result = updateIdea_(body); break;
       case 'hatchIdea':  result = hatchIdea_(body); break;
+      case 'addMonster': result = addMonster_(body); break;
+      case 'deleteMonster': result = deleteMonster_(body); break;
+      case 'deleteIdea': result = deleteIdea_(body); break;
       default: return json_({ ok: false, error: 'unknown action' });
     }
     return json_(Object.assign({ ok: true }, result, readAll_()));
@@ -104,7 +107,7 @@ function setPhase_(b) {
 
 function setStyle_(b) {
   const patch = {};
-  ['Outfit', 'Color', 'IconFileId', 'Species', 'Url', 'Note'].forEach(k => {
+  ['Outfit', 'Color', 'IconFileId', 'Species', 'Url', 'Note', 'Logo'].forEach(k => {
     const key = k.charAt(0).toLowerCase() + k.slice(1);
     if (b[key] !== undefined) patch[k] = b[key];
   });
@@ -151,14 +154,70 @@ function hatchIdea_(b) {
   const idea = data[idx];
 
   const proj = ss.getSheetByName(PROJECT_SHEET);
-  const lastNo = proj.getRange('A4:A').getValues().filter(r => r[0] !== '').length;
-  const no = lastNo + 1;
+  const no = nextNo_(proj);
   const code = 'P' + no;
-  proj.getRange(3 + no, 1, 1, 8).setValues([[no, code, idea[1], '', idea[2], '', idea[3], new Date()]]);
+  proj.appendRow([no, code, idea[1], '', idea[2], '', idea[3], new Date()]);
   ideas.getRange(idx + 1, 6).setValue('hatched ' + code);
   upsertMonster_(code, { Name: idea[1], Type: idea[2], Phase: 1, Note: idea[3] });
   log_(code, 'hatch', 'egg', 'Baby', b.id);
   return { code };
+}
+
+// Next project number = largest existing P-number + 1 (safe after rows were deleted)
+function nextNo_(proj) {
+  let max = 0;
+  proj.getRange('B4:B').getValues().forEach(r => {
+    const n = parseInt(String(r[0]).replace(/^P/i, ''), 10);
+    if (!isNaN(n) && n > max) max = n;
+  });
+  return max + 1;
+}
+
+// Create a new monster: a row in Project (name, type, birthday) + a row in Monsters (phase EGG)
+function addMonster_(b) {
+  const ss = SpreadsheetApp.getActive();
+  const proj = ss.getSheetByName(PROJECT_SHEET);
+  const no = nextNo_(proj);
+  const code = 'P' + no;
+  const birthday = b.birthday ? new Date(b.birthday) : '';
+  proj.appendRow([no, code, b.name || code, '', b.type || 'App', '', '', birthday]);
+  upsertMonster_(code, { Name: b.name || code, Type: b.type || 'App', Species: b.species || '',
+    Color: b.color || '', Phase: 0, Note: b.note || '', Url: b.url || '', Logo: b.logo || '' });
+  log_(code, 'new', '', 'EGG', b.name || '');
+  return { code };
+}
+
+// Delete a monster: remove its Project row and its Monsters row
+function deleteMonster_(b) {
+  const ss = SpreadsheetApp.getActive();
+  const proj = ss.getSheetByName(PROJECT_SHEET);
+  const pdata = proj.getDataRange().getValues();
+  for (let i = 3; i < pdata.length; i++) {
+    if (String(pdata[i][1]).trim() === b.code) { proj.deleteRow(i + 1); break; }
+  }
+  const mon = ss.getSheetByName(MONSTERS);
+  const mdata = mon.getDataRange().getValues();
+  for (let i = 1; i < mdata.length; i++) {
+    if (String(mdata[i][0]) === b.code) { mon.deleteRow(i + 1); break; }
+  }
+  log_(b.code, 'delete', '', '', '');
+  return {};
+}
+
+// Delete one egg (idea) row
+function deleteIdea_(b) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(IDEAS);
+  const data = sh.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === b.id) { sh.deleteRow(i + 1); return {}; }
+  }
+  throw new Error('Egg not found ' + b.id);
+}
+
+// Run ONCE by hand from the Run menu to remove every egg (Ideas rows)
+function clearAllIdeas() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(IDEAS);
+  if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
 }
 
 function fmtDate_(v) {
