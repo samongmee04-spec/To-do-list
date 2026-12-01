@@ -16,6 +16,7 @@ const MAX_PHASE = PHASE_NAMES.length - 1;
 const MON_HEADERS = ['Code', 'Name', 'Type', 'Species', 'IconFileId', 'Outfit', 'Color', 'Phase', 'Note', 'Url', 'Logo'];
 const IDEA_HEADERS = ['ID', 'Name', 'Type', 'Note', 'Created', 'Status', 'Color'];
 const HIST_HEADERS = ['Time', 'Code', 'Action', 'From', 'To', 'Note'];
+const LOGO_FOLDER = 'Monster Farm Logos';   // logos live in Drive; the sheet keeps only the file id
 
 function setupSheets() {
   const ss = SpreadsheetApp.getActive();
@@ -111,6 +112,12 @@ function setStyle_(b) {
     const key = k.charAt(0).toLowerCase() + k.slice(1);
     if (b[key] !== undefined) patch[k] = b[key];
   });
+  if (patch.Logo !== undefined) {
+    const cur = findMonster_(b.code);
+    const old = cur ? String(cur.Logo || '') : '';
+    patch.Logo = saveLogo_(b.code, patch.Logo);
+    if (old && old !== patch.Logo) trashLogo_(old);
+  }
   upsertMonster_(b.code, patch);
   log_(b.code, 'style', '', '', Object.keys(patch).join(','));
   return {};
@@ -182,7 +189,7 @@ function addMonster_(b) {
   const birthday = b.birthday ? new Date(b.birthday) : '';
   proj.appendRow([no, code, b.name || code, '', b.type || 'App', '', '', birthday]);
   upsertMonster_(code, { Name: b.name || code, Type: b.type || 'App', Species: b.species || '',
-    Color: b.color || '', Phase: 0, Note: b.note || '', Url: b.url || '', Logo: b.logo || '' });
+    Color: b.color || '', Phase: 0, Note: b.note || '', Url: b.url || '', Logo: saveLogo_(code, b.logo || '') });
   log_(code, 'new', '', 'EGG', b.name || '');
   return { code };
 }
@@ -218,6 +225,35 @@ function deleteIdea_(b) {
 function clearAllIdeas() {
   const sh = SpreadsheetApp.getActive().getSheetByName(IDEAS);
   if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+}
+
+// ---------- Logos in Drive ----------
+function logoFolder_() {
+  const it = DriveApp.getFoldersByName(LOGO_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(LOGO_FOLDER);
+}
+// dataUrl "data:image/...;base64,..." -> new Drive file (shared as view-only link); returns the file id.
+// Anything that is not a data URL is already a file id and is returned unchanged.
+function saveLogo_(code, value) {
+  const m = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(String(value || ''));
+  if (!m) return String(value || '');
+  const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], code + '-logo.png');
+  const file = logoFolder_().createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file.getId();
+}
+function trashLogo_(id) {
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {}
+}
+// Run ONCE by hand: moves logos that are still stored inside the sheet into Drive
+function migrateLogos() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(MONSTERS);
+  const data = sh.getDataRange().getValues();
+  const col = MON_HEADERS.indexOf('Logo') + 1;
+  for (let i = 1; i < data.length; i++) {
+    const v = String(data[i][col - 1] || '');
+    if (v.indexOf('data:') === 0) sh.getRange(i + 1, col).setValue(saveLogo_(String(data[i][0]), v));
+  }
 }
 
 function fmtDate_(v) {
