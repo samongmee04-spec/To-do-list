@@ -47,8 +47,8 @@ section[hidden]{display:none}
   background:var(--white);color:var(--black);border:1px solid var(--black);display:flex;align-items:center;justify-content:center;
   font-size:9px;font-weight:900;pointer-events:none}
 .mon.mrc{cursor:default}
-.eggbay{position:absolute;left:50%;top:88%;width:50%;height:12%;border:2px solid var(--red);background:rgba(8,8,10,.7);
-  display:flex;align-items:center;gap:8px;padding:4px 10px;cursor:pointer;z-index:2}
+.eggbay{position:absolute;left:50%;top:88%;width:50%;height:12%;display:flex;align-items:center;justify-content:center;
+  padding:4px 10px;cursor:pointer;z-index:2}
 .eggbay .cnt{flex:0 0 auto;font-weight:900;font-size:13px;min-width:26px;text-align:center;padding:1px 6px;
   background:var(--white);color:var(--black);border-radius:999px}
 .eggbay .eggs{display:flex;flex-wrap:wrap;gap:2px;align-content:center;align-items:center;min-width:0;max-height:100%;overflow:hidden}
@@ -164,10 +164,10 @@ const TOKEN   = 'monster0244@';
 
 // ===== โซนในฟาร์ม (ตำแหน่งและขนาดเป็น % ของหน้าจอ) =====
 const ZONES = [
-  { key:'app',    type:'App',        label:'MONSTER APP',    logo:'app',    short:'APP',  box:{x:0,  y:0,  w:50, h:50}, walk:{x0:.07,x1:.93,y0:.28,y1:.6} },
-  { key:'site',   type:'Micro site', label:'MONSTER SITE',   logo:'site',   short:'SITE', box:{x:50, y:0,  w:50, h:50}, walk:{x0:.07,x1:.93,y0:.3,y1:.6} },
-  { key:'system', type:'System',     label:'MONSTER SYSTEM', logo:'system', short:'SYS',  box:{x:0,  y:50, w:50, h:50}, walk:{x0:.07,x1:.93,y0:.2,y1:.94} },
-  { key:'others', type:'Others',     label:'MONSTER X',      logo:'x',      short:'X',    box:{x:50, y:50, w:50, h:38}, walk:{x0:.07,x1:.93,y0:.2,y1:.9} },
+  { key:'app',    type:'App',        label:'MONSTER APP',    logo:'app',    short:'APP',  box:{x:0,  y:0,  w:50, h:50}, walk:{x0:.07,x1:.93,y0:.22,y1:.8} },
+  { key:'site',   type:'Micro site', label:'MONSTER SITE',   logo:'site',   short:'SITE', box:{x:50, y:0,  w:50, h:50}, walk:{x0:.07,x1:.93,y0:.24,y1:.8} },
+  { key:'system', type:'System',     label:'MONSTER SYSTEM', logo:'system', short:'SYS',  box:{x:0,  y:50, w:50, h:50}, walk:{x0:.07,x1:.93,y0:.1,y1:.92} },
+  { key:'others', type:'Others',     label:'MONSTER X',      logo:'x',      short:'X',    box:{x:50, y:50, w:50, h:38}, walk:{x0:.07,x1:.93,y0:.08,y1:.76} },
 ];
 const EGG_BAY = { x:50, y:88, w:50, h:12 };
 const ART_V = '3';
@@ -330,7 +330,7 @@ function renderFarm() {
   Object.assign(bay.style, { left:EGG_BAY.x+'%', top:EGG_BAY.y+'%', width:EGG_BAY.w+'%', height:EGG_BAY.h+'%' });
   const eggs = S.ideas.filter(i => (i.Status || 'egg') === 'egg');
   const es = eggs.length <= 4 ? 34 : eggs.length <= 9 ? 26 : eggs.length <= 16 ? 20 : 16;   // ไข่เยอะให้เล็กลง
-  bay.innerHTML = `<span class="cnt">${eggs.length}</span><span class="eggs">${eggs.map(i => `<span style="width:${es}px;height:${es}px">${eggSVG(i.Color)}</span>`).join('')}</span>`;
+  bay.innerHTML = `<span class="eggs">${eggs.map(i => `<span style="width:${es}px;height:${es}px">${eggSVG(i.Color)}</span>`).join('')}</span>`;
   lab.appendChild(bay);
   layoutFarm();
 }
