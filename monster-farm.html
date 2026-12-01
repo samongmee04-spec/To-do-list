@@ -35,10 +35,17 @@ section[hidden]{display:none}
   border:2px solid var(--red);padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:1px;white-space:nowrap}
 .zname b{background:var(--white);color:var(--black);padding:0 5px;border-radius:4px}
 .cells{position:absolute;top:30px;left:0;right:0;bottom:0}
-.mon{position:absolute;transform:translate(-50%,-50%);cursor:pointer}
+.mon{position:absolute;transform:translate(-50%,-50%);cursor:pointer;animation:roam var(--rt,14s) ease-in-out infinite;animation-delay:var(--rd,0s)}
 .mon img.sp{width:100%;height:auto;display:block;pointer-events:none;animation:bob 2.6s ease-in-out infinite;
   animation-delay:var(--d,0s);-webkit-tap-highlight-color:transparent}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+/* เดินสุ่มภายในช่องของโซน: ค่า --ax/--ay คือระยะที่เดินได้ (px) ตั้งจาก layoutFarm, --x1..--y3 คือทิศทางแต่ละจุด */
+@keyframes roam{
+  0%,100%{transform:translate(-50%,-50%)}
+  25%{transform:translate(calc(-50% + var(--ax) * var(--x1)),calc(-50% + var(--ay) * var(--y1)))}
+  50%{transform:translate(calc(-50% + var(--ax) * var(--x2)),calc(-50% + var(--ay) * var(--y2)))}
+  75%{transform:translate(calc(-50% + var(--ax) * var(--x3)),calc(-50% + var(--ay) * var(--y3)))}
+}
 .mon .logo{position:absolute;left:50%;top:56%;width:24%;transform:translate(-50%,-50%);pointer-events:none}
 .mon .logo-fb{display:none;position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);background:var(--white);
   color:var(--black);font-size:9px;font-weight:800;padding:1px 4px;border:1px solid var(--black);white-space:nowrap}
@@ -96,7 +103,7 @@ textarea{resize:vertical}
   border-radius:16px 16px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
 .sheet h3{margin:0 0 6px;font-size:17px}
 .big{display:flex;justify-content:center;align-items:center;height:190px;background:#0b0b0e;border:2px solid var(--line);border-radius:10px;margin-bottom:8px}
-.big .mon{position:relative;transform:none;cursor:default}
+.big .mon{position:relative;transform:none;cursor:default;animation:none}
 .big .mon img.sp{width:auto;height:170px}
 .big .mon .logo{width:22%}
 @media (min-width:700px){.modal{align-items:center}.sheet{border-radius:14px}}
@@ -278,6 +285,11 @@ function renderFarm() {
       node.dataset.code = p.code;
       node.dataset.phase = ph;
       node.style.setProperty('--d', ((i * 0.37) % 2.4).toFixed(2) + 's');
+      // ทิศทางเดินและจังหวะคงที่ตามรหัสโปรเจกต์ (ไม่สุ่มใหม่ทุกครั้งที่วาด)
+      const rv = k => (hash(p.code + k) % 2000) / 1000 - 1;
+      ['x1','y1','x2','y2','x3','y3'].forEach(k => node.style.setProperty('--' + k, rv(k).toFixed(3)));
+      node.style.setProperty('--rt', (12 + (hash(p.code + 'rt') % 8)) + 's');
+      node.style.setProperty('--rd', (-(hash(p.code + 'rd') % 10)) + 's');
       node.innerHTML = monHTML(p) + `<span class="mtag">${esc(p.code)} ${esc(p.name)}</span>`;
       cells.appendChild(node);
     });
@@ -308,6 +320,10 @@ function layoutFarm() {
       el.style.width = Math.max(28, size) + 'px';
       el.style.left = ((c + 0.5) * cw) + 'px';
       el.style.top = ((r + 0.5) * ch) + 'px';
+      // ระยะเดินได้ = พื้นที่ว่างรอบตัว เพื่อให้ไม่หลุดออกจากช่อง
+      const w = Math.max(28, size);
+      el.style.setProperty('--ax', Math.max(0, (cw - w) / 2 * 0.85).toFixed(1) + 'px');
+      el.style.setProperty('--ay', Math.max(0, (ch - w * 1.15) / 2 * 0.85).toFixed(1) + 'px');
     });
   });
 }
