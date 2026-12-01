@@ -274,10 +274,11 @@ function monHTML(p) {
   const ph = phaseOf(p.code);
   const sp = speciesOf(p.code, p.type);
   let logo = '';
-  if (ph >= 1) logo = logoUrl(m.Logo) ? `<img class="logo" src="${logoUrl(m.Logo)}" alt="">` : '<span class="logo-fb">M</span>';
+  const lg = logoUrl(m.Outfit) || logoUrl(m.Logo);
+  if (ph >= 1) logo = lg ? `<img class="logo" src="${lg}" alt="">` : '<span class="logo-fb">M</span>';
   return `<img class="sp" src="assets/farm/${sp}/${ph}.webp?v=${ART_V}" alt="" loading="lazy" style="filter:${spriteFilter(p.code, m)}">${logo}`;
 }
-// อ่านไฟล์รูปโลโก้ แล้วย่อเป็น 96x96 PNG (data URL) เพื่อเก็บในชีท
+// อ่านไฟล์รูปโลโก้ แล้วย่อเป็นรูป 96x96 ขนาดเล็ก (data URL) เพื่อเก็บในช่องของชีทได้
 function readLogo(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -287,9 +288,12 @@ function readLogo(file) {
       const g = c.getContext('2d');
       const r = Math.min(s / img.width, s / img.height);
       const w = img.width * r, h = img.height * r;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, s, s);   // พื้นขาวเหมือนวงโลโก้
       g.drawImage(img, (s - w) / 2, (s - h) / 2, w, h);
       URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/png'));
+      let url = c.toDataURL('image/webp', 0.85);
+      if (url.indexOf('data:image/webp') !== 0 || url.length > 40000) url = c.toDataURL('image/jpeg', 0.85);
+      resolve(url);
     };
     img.onerror = reject;
     img.src = URL.createObjectURL(file);
@@ -303,6 +307,7 @@ function logoPreviewHTML(logo) {
 // โลโก้เก็บเป็นไฟล์ใน Drive (ชีทเก็บแค่รหัสไฟล์) ส่วนรูปที่เพิ่งเลือกยังเป็น data URL อยู่
 function logoUrl(v) {
   if (!v) return '';
+  if (String(v).indexOf(ZONE_TAG) === 0) return '';
   return String(v).indexOf('data:') === 0 ? v : 'https://lh3.googleusercontent.com/d/' + v;
 }
 
@@ -567,21 +572,15 @@ function getHidden() { try { return new Set(JSON.parse(localStorage.getItem(HIDD
 function setHidden(set) { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...set])); } catch (e) {} }
 function hideCode(code, on) { const h = getHidden(); on ? h.add(code) : h.delete(code); setHidden(h); }
 
-// โซนที่เปลี่ยนเองเก็บไว้ในเครื่องนี้ด้วย จึงเห็นผลทันทีแม้เซิร์ฟเวอร์ยังไม่รองรับการเปลี่ยนโซน
-// เก็บเป็น { code: { type: โซนใหม่, from: โซนในชีทตอนที่เปลี่ยน } } ถ้าชีทเปลี่ยนไปจาก from แล้ว ใช้ค่าในชีทแทน
-const ZONE_KEY = 'mf-zone';
-function getZoneOv() { try { return JSON.parse(localStorage.getItem(ZONE_KEY) || '{}') || {}; } catch (e) { return {}; } }
-function setZoneOv(o) { try { localStorage.setItem(ZONE_KEY, JSON.stringify(o)); } catch (e) {} }
+// โซนที่เลือกเองเก็บในชีท Monsters คอลัมน์ IconFileId เป็น "zone:<Type>" (เซิร์ฟเวอร์เดิมบันทึกช่องนี้ได้อยู่แล้ว)
+// จึงเห็นตรงกันทุกเครื่องโดยไม่ต้องแก้ Apps Script
+const ZONE_TAG = 'zone:';
 function applyZoneOv() {
-  const o = getZoneOv();
-  let changed = false;
   (S.projects || []).forEach(p => {
     if (p._srvType === undefined) p._srvType = p.type;
-    const v = o[p.code];
-    if (v && p._srvType === v.from) p.type = v.type;
-    else { p.type = p._srvType; if (v) { delete o[p.code]; changed = true; } }
+    const v = String((monsterOf(p.code) || {}).IconFileId || '');
+    p.type = v.indexOf(ZONE_TAG) === 0 && v.length > ZONE_TAG.length ? v.slice(ZONE_TAG.length) : p._srvType;
   });
-  if (changed) setZoneOv(o);
 }
 
 // ยุบแถวออกทันทีเพื่อให้รู้สึกลื่น ส่วนการบันทึกไปทำเบื้องหลัง
@@ -665,7 +664,7 @@ function openEditor(code) {
   const m = monsterOf(code) || {};
   const ph = phaseOf(code);
   const hue = hueOf(m);
-  let logo = m.Logo || '';
+  let logo = m.Outfit || m.Logo || '';
   document.getElementById('editorBody').innerHTML = `
     <h3>${esc(code)} · ${esc(p.name)}</h3>
     <div class="big" style="height:150px"><div class="mon" id="ePreview" style="width:auto">${monHTML({ ...p })}</div></div>
@@ -705,28 +704,20 @@ function openEditor(code) {
     const color = document.getElementById('eAuto').checked ? '' : document.getElementById('eHue').value;
     const newType = document.getElementById('eZone').value;
     const zoneChanged = zoneOfType(newType).key !== zoneOfType(p.type).key;
-    const srvType = p._srvType !== undefined ? p._srvType : p.type;
-    const style = { code, color, url: document.getElementById('eUrl').value.trim(), logo };
+    const style = { code, color, url: document.getElementById('eUrl').value.trim() };
+    // โลโก้ใหม่เก็บเป็นรูปเล็กในชีทโดยตรง (ช่อง Outfit) ไม่ต้องใช้ Google Drive
+    if (logo !== (m.Outfit || m.Logo || '') && String(logo).indexOf('data:') === 0) style.outfit = logo;
     if (zoneChanged) {
+      style.iconFileId = ZONE_TAG + newType;
       style.type = newType;
-      // ย้ายโซนแล้วหน้าตามอนสเตอร์ยังเหมือนเดิม
-      style.species = speciesOf(code, p.type);
+      style.species = speciesOf(code, p.type);   // ย้ายโซนแล้วหน้าตามอนสเตอร์ยังเหมือนเดิม
     }
     const r = await run(async () => {
       await api('setPhase', { code, phase: Number(document.getElementById('ePhase').value), note: document.getElementById('eNote').value });
       return api('setStyle', style);
     });
     if (r === null) return;
-    if (zoneChanged) {
-      // ถ้าชีทยังไม่ได้เปลี่ยนโซน (เซิร์ฟเวอร์รุ่นเก่า) ให้จำโซนใหม่ไว้ในเครื่องนี้
-      const fresh = (r.projects || []).find(x => x.code === code);
-      const o = getZoneOv();
-      const freshType = fresh ? (fresh._srvType !== undefined ? fresh._srvType : fresh.type) : undefined;
-      if (fresh && freshType === srvType && srvType !== newType) { o[code] = { type: newType, from: srvType }; setZoneOv(o); }
-      else if (o[code]) { delete o[code]; setZoneOv(o); }
-      renderAll();
-      showNote(`ย้าย ${code} ไปโซน ${zoneOfType(newType).label} แล้ว`);
-    }
+    if (zoneChanged) showNote(`ย้าย ${code} ไปโซน ${zoneOfType(newType).label} แล้ว`);
     document.getElementById('editor').classList.remove('show');
   };
 }
@@ -787,9 +778,12 @@ function openNewMonster() {
       note: document.getElementById('nNote').value,
       color: document.getElementById('nAuto').checked ? '' : document.getElementById('nHue').value,
       species: pool[hash(name) % pool.length],
-      logo,
     };
-    const r = await run(() => api('addMonster', data));
+    const r = await run(async () => {
+      const res = await api('addMonster', data);
+      if (!logo || !res.code) return res;
+      return api('setStyle', { code: res.code, outfit: logo });   // โลโก้เก็บในชีทโดยตรง ไม่ใช้ Drive
+    });
     if (r !== null) document.getElementById('newMon').classList.remove('show');
   };
 }

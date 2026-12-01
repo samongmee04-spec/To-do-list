@@ -250,10 +250,15 @@ function logoFolder_() {
 function saveLogo_(code, value) {
   const m = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(String(value || ''));
   if (!m) return String(value || '');
-  const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], code + '-logo.png');
-  const file = logoFolder_().createFile(blob);
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return file.getId();
+  try {
+    const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], code + '-logo.png');
+    const file = logoFolder_().createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return file.getId();
+  } catch (e) {
+    // No Drive permission: keep the small image in the sheet cell instead (cell limit 50,000 chars)
+    return String(value).length < 50000 ? String(value) : '';
+  }
 }
 function trashLogo_(id) {
   try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {}
