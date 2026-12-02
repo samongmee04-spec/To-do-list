@@ -231,14 +231,17 @@ async function load() {
   const fresh = await (await fetch(API_URL)).json();
   S = fresh;
   try { localStorage.setItem('mf-cache', JSON.stringify(fresh)); } catch (e) {}
+  takeServerEggs(fresh);
   renderAll();
+  if (!Array.isArray(fresh.eggs)) eggsLocalOnly();
+  syncEggs();   // ส่งไข่ที่ยังไม่ได้ขึ้นชีท (รวมไข่เก่าในเครื่องนี้) ขึ้นไปครั้งเดียว
 }
 async function run(fn) {
   if (!API_URL) { alert('ยังไม่ได้ตั้งค่า API_URL จึงบันทึกไม่ได้'); return null; }
   try {
     const r = await fn();
     // การบันทึกทุกครั้งตอบกลับข้อมูลล่าสุดมาแล้ว จึงไม่ต้องโหลดซ้ำ
-    if (r && r.projects) { S = r; try { localStorage.setItem('mf-cache', JSON.stringify(r)); } catch (e) {} renderAll(); }
+    if (r && r.projects) { S = r; try { localStorage.setItem('mf-cache', JSON.stringify(r)); } catch (e) {} takeServerEggs(r); renderAll(); }
     else await load();
     return r;
   }
@@ -792,10 +795,70 @@ function openNewMonster() {
 function openEggRoom() { document.getElementById('eggRoom').classList.add('show'); renderEggRoom(); }
 document.getElementById('eggBack').onclick = () => document.getElementById('eggRoom').classList.remove('show');
 document.getElementById('eggNew').onclick = () => openIdea(null);
-// ไข่เก็บไว้ในเครื่องนี้เท่านั้น (ไม่ลงชีท)
-const EGG_KEY = 'mf-eggs';
+// ไข่เก็บในชีท Eggs เพื่อให้เห็นตรงกันทุกเครื่อง และเก็บสำเนาในเครื่องไว้ (ใช้ได้แม้ออฟไลน์)
+// ไข่ที่ยังไม่ได้ขึ้นชีทมี _dirty:true, ไข่ที่ลบแล้วแต่ยังไม่ได้ลบในชีทอยู่ใน mf-eggs-del
+const EGG_KEY = 'mf-eggs', EGG_DEL_KEY = 'mf-eggs-del';
 function getEggs() { try { return JSON.parse(localStorage.getItem(EGG_KEY) || '[]'); } catch (e) { return []; } }
 function setEggs(a) { try { localStorage.setItem(EGG_KEY, JSON.stringify(a)); } catch (e) {} }
+function getEggDel() { try { return JSON.parse(localStorage.getItem(EGG_DEL_KEY) || '[]'); } catch (e) { return []; } }
+function setEggDel(a) { try { localStorage.setItem(EGG_DEL_KEY, JSON.stringify(a)); } catch (e) {} }
+let eggServer = null;   // null = ยังไม่รู้, true = ชีทรองรับไข่, false = Apps Script ยังเป็นเวอร์ชันเก่า
+const eggClean = e => { const o = { ...e }; delete o._dirty; return o; };
+// ข้อมูลจากชีทเป็นหลัก แล้วทับด้วยไข่ที่แก้ในเครื่องนี้แต่ยังไม่ได้ส่ง และตัดไข่ที่รอลบออก
+function takeServerEggs(r) {
+  if (!r || !Array.isArray(r.eggs)) return;
+  eggServer = true;
+  // ครั้งแรกที่เจอชีทที่รองรับไข่: ไข่เดิมที่เคยเก็บแค่ในเครื่องนี้ ให้ส่งขึ้นชีททั้งหมด
+  try {
+    if (!localStorage.getItem('mf-eggs-migrated')) {
+      setEggs(getEggs().map(e => ({ ...e, _dirty: true })));
+      localStorage.setItem('mf-eggs-migrated', '1');
+    }
+  } catch (e) {}
+  const del = new Set(getEggDel().map(String));
+  const map = new Map();
+  r.eggs.forEach(e => { if (e.ID !== '' && !del.has(String(e.ID))) map.set(String(e.ID), { ...e, ID: String(e.ID) }); });
+  getEggs().filter(e => e._dirty).forEach(e => map.set(String(e.ID), e));
+  setEggs([...map.values()]);
+}
+let eggSyncing = false, eggSyncAgain = false, eggWarned = false;
+async function syncEggs() {
+  if (!API_URL || eggServer === false) return;
+  if (eggSyncing) { eggSyncAgain = true; return; }
+  const save = getEggs().filter(e => e._dirty).map(eggClean);
+  const del = getEggDel();
+  if (!save.length && !del.length) return;
+  eggSyncing = true;
+  try {
+    const r = await api('syncEggs', { save, del });
+    // ล้างเครื่องหมาย "ยังไม่ส่ง" เฉพาะไข่ที่ไม่ได้ถูกแก้อีกระหว่างส่ง
+    const sent = new Map(save.map(e => [String(e.ID), JSON.stringify(e)]));
+    setEggs(getEggs().map(e => e._dirty && sent.get(String(e.ID)) === JSON.stringify(eggClean(e)) ? eggClean(e) : e));
+    setEggDel(getEggDel().filter(id => !del.includes(id)));
+    S = r;
+    try { localStorage.setItem('mf-cache', JSON.stringify(r)); } catch (e) {}
+    takeServerEggs(r);
+    renderAll();
+  } catch (e) {
+    console.warn('syncEggs:', e.message);
+    if (/unknown action/i.test(e.message)) eggsLocalOnly();
+  } finally {
+    eggSyncing = false;
+    if (eggSyncAgain) { eggSyncAgain = false; syncEggs(); }
+  }
+}
+// Apps Script ยังเป็นเวอร์ชันเก่า (ไม่มีชีท Eggs): เก็บไข่ในเครื่องนี้ไปก่อน แล้วแจ้งครั้งเดียว
+function eggsLocalOnly() {
+  eggServer = false;
+  if (!eggWarned) { eggWarned = true; showNote('ไข่ยังเก็บในเครื่องนี้เท่านั้น ต้องอัปเดต Apps Script ก่อน'); }
+}
+function removeEgg(id) {
+  id = String(id);
+  setEggs(getEggs().filter(x => String(x.ID) !== id));
+  setEggDel([...new Set([...getEggDel(), id])]);
+  S.ideas = getEggs();
+  syncEggs();
+}
 function renderEggRoom() {
   S.ideas = getEggs();
   const eggs = S.ideas.filter(i => (i.Status || 'egg') === 'egg');
@@ -815,7 +878,7 @@ function renderEggRoom() {
       S.ideas = prev.filter(x => String(x.ID) !== String(id));
       collapseRow(wrap);
       queueDelete(`ลบไข่ "${i.Name || ''}" แล้ว`, () => { S.ideas = prev; renderEggRoom(); },
-        () => { setEggs(getEggs().filter(x => String(x.ID) !== String(id))); S.ideas = getEggs(); return S; });
+        () => { removeEgg(id); return S; });
     });
   });
 }
@@ -850,11 +913,12 @@ function openIdea(id) {
       Note: document.getElementById('iNote').value, Color: document.getElementById('iColor').value };
     const eggs = getEggs();
     const k = id ? eggs.findIndex(x => String(x.ID) === String(id)) : -1;
-    if (k >= 0) Object.assign(eggs[k], fields);
-    else { id = 'E' + Date.now(); eggs.push({ ID: id, Status: 'egg', Created: new Date().toISOString(), ...fields }); }
+    if (k >= 0) Object.assign(eggs[k], fields, { _dirty: true });
+    else { id = 'E' + Date.now(); eggs.push({ ID: id, Status: 'egg', Created: new Date().toISOString(), ...fields, _dirty: true }); }
     setEggs(eggs);
     S.ideas = eggs;
     openIdea(id);
+    syncEggs();
   };
   const hatch = document.getElementById('iHatch');
   if (hatch) hatch.onclick = async () => {
@@ -862,7 +926,7 @@ function openIdea(id) {
     if (!e) return alert('ไม่พบไข่นี้แล้ว');
     const r = await run(() => api('addMonster', { name: e.Name, type: e.Type, note: e.Note, color: e.Color }));
     if (r && r.code) {
-      setEggs(getEggs().filter(x => String(x.ID) !== String(id)));
+      removeEgg(id);
       alert('ฟักแล้ว รหัสใหม่ ' + r.code);
       document.getElementById('ideaScreen').classList.remove('show');
     }

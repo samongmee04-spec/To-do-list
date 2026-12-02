@@ -11,16 +11,18 @@ const PROJECT_SHEET = 'Project';
 const MONSTERS = 'Monsters';
 const IDEAS = 'Ideas';
 const HISTORY = 'History';
+const EGGS = 'Eggs';
 const PHASE_NAMES = ['EGG', 'BABY', 'CHILD', 'ADULT'];
 const MAX_PHASE = PHASE_NAMES.length - 1;
 const MON_HEADERS = ['Code', 'Name', 'Type', 'Species', 'IconFileId', 'Outfit', 'Color', 'Phase', 'Note', 'Url', 'Logo'];
 const IDEA_HEADERS = ['ID', 'Name', 'Type', 'Note', 'Created', 'Status', 'Color'];
 const HIST_HEADERS = ['Time', 'Code', 'Action', 'From', 'To', 'Note'];
+const EGG_HEADERS = ['ID', 'Name', 'Type', 'Note', 'Color', 'Status', 'Created', 'Updated'];
 const LOGO_FOLDER = 'Monster Farm Logos';   // logos live in Drive; the sheet keeps only the file id
 
 function setupSheets() {
   const ss = SpreadsheetApp.getActive();
-  [[MONSTERS, MON_HEADERS], [IDEAS, IDEA_HEADERS], [HISTORY, HIST_HEADERS]].forEach(([name, headers]) => {
+  [[MONSTERS, MON_HEADERS], [IDEAS, IDEA_HEADERS], [HISTORY, HIST_HEADERS], [EGGS, EGG_HEADERS]].forEach(([name, headers]) => {
     let sh = ss.getSheetByName(name) || ss.insertSheet(name);
     sh.getRange(1, 1, 1, headers.length).setValues([headers]);
     sh.setFrozenRows(1);
@@ -48,6 +50,7 @@ function doPost(e) {
       case 'addMonster': result = addMonster_(body); break;
       case 'deleteMonster': result = deleteMonster_(body); break;
       case 'deleteIdea': result = deleteIdea_(body); break;
+      case 'syncEggs':   result = syncEggs_(body); break;
       default: return json_({ ok: false, error: 'unknown action' });
     }
     return json_(Object.assign({ ok: true }, result, readAll_()));
@@ -68,7 +71,8 @@ function readAll_() {
     if (!code) return;
     projects.push({ no: r[0], code, name: String(r[2] || ''), type: String(r[4] || ''), desc: String(r[6] || ''), birthday: fmtDate_(r[7]) });
   });
-  return { projects, monsters: rows_(MONSTERS, MON_HEADERS), ideas: rows_(IDEAS, IDEA_HEADERS), history: rows_(HISTORY, HIST_HEADERS).slice(-50) };
+  return { projects, monsters: rows_(MONSTERS, MON_HEADERS), ideas: rows_(IDEAS, IDEA_HEADERS), history: rows_(HISTORY, HIST_HEADERS).slice(-50),
+    eggs: rows_(EGGS, EGG_HEADERS) };   // "eggs" tells the page this server can sync eggs
 }
 
 function rows_(name, headers) {
@@ -238,6 +242,42 @@ function deleteIdea_(b) {
 function clearAllIdeas() {
   const sh = SpreadsheetApp.getActive().getSheetByName(IDEAS);
   if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+}
+
+// ---------- Eggs (synced between devices) ----------
+function eggSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(EGGS);
+  if (!sh) {
+    sh = ss.insertSheet(EGGS);
+    sh.getRange(1, 1, 1, EGG_HEADERS.length).setValues([EGG_HEADERS]);
+    sh.setFrozenRows(1);
+    sh.getRange('A:H').setNumberFormat('@');   // keep ids and dates as plain text
+  }
+  return sh;
+}
+// body.save = [{ID, Name, Type, Note, Color, Status, Created}, ...] (add or update by ID)
+// body.del  = ['E123', ...] (ids to remove)
+function syncEggs_(b) {
+  const sh = eggSheet_();
+  const now = new Date().toISOString();
+  const data = sh.getDataRange().getValues();
+  const rowOf = {};
+  for (let i = 1; i < data.length; i++) if (String(data[i][0])) rowOf[String(data[i][0])] = i + 1;
+  (b.save || []).forEach(e => {
+    const id = String(e.ID || '').trim();
+    if (!id) return;
+    const row = [id, e.Name || '', e.Type || 'App', e.Note || '', e.Color || '#f2f2f2',
+      e.Status || 'egg', e.Created || now, now].map(String);
+    if (rowOf[id]) sh.getRange(rowOf[id], 1, 1, EGG_HEADERS.length).setValues([row]);
+    else { sh.appendRow(row); rowOf[id] = sh.getLastRow(); }
+  });
+  const del = (b.del || []).map(String);
+  if (del.length) {
+    const cur = sh.getDataRange().getValues();
+    for (let i = cur.length - 1; i >= 1; i--) if (del.indexOf(String(cur[i][0])) >= 0) sh.deleteRow(i + 1);
+  }
+  return {};
 }
 
 // ---------- Logos in Drive ----------
