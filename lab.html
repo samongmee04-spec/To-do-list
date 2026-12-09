@@ -454,7 +454,7 @@ for (const k in SPEC){
   el.style.transformOrigin = (s.pv[0] * s.sc) + 'px ' + (s.pv[1] * s.sc) + 'px';
 }
 
-const K = () => (innerWidth < 520 ? 0.105 : 0.15);
+const K = () => (innerWidth < 520 ? 0.085 : 0.15);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rad = d => d * Math.PI / 180;
 
@@ -560,23 +560,19 @@ bobo.addEventListener('pointerdown', e => {
   press = {
     id: e.pointerId, sx: e.clientX, sy: e.clientY,
     ox: e.clientX - st.x, oy: e.clientY - st.y,
-    held: false, samples: [], timer: null
+    held: false, samples: []
   };
-  press.timer = setTimeout(() => {
-    if (!press) return;
-    press.held = true;
-    st.mode = 'held';
-    st.vx = 0; st.vy = 0;
-    bobo.classList.add('grab');
-    if (navigator.vibrate) navigator.vibrate(15);
-  }, 320);
 });
 
 bobo.addEventListener('pointermove', e => {
   if (!press || e.pointerId !== press.id) return;
   if (!press.held){
-    if (Math.hypot(e.clientX - press.sx, e.clientY - press.sy) > 12) clearTimeout(press.timer);
-    return;
+    if (Math.hypot(e.clientX - press.sx, e.clientY - press.sy) <= 8) return;
+    press.held = true;               // ขยับเกิน 8px = ลากได้ทันที ไม่ต้องกดค้าง
+    st.mode = 'held';
+    st.vx = 0; st.vy = 0;
+    bobo.classList.add('grab');
+    if (navigator.vibrate) navigator.vibrate(10);
   }
   const g = geom();
   st.x = clamp(e.clientX - press.ox, -g.w * 0.4, innerWidth - g.w * 0.6);
@@ -588,7 +584,6 @@ bobo.addEventListener('pointermove', e => {
 
 function endPress(e, cancelled){
   if (!press || e.pointerId !== press.id) return;
-  clearTimeout(press.timer);
   if (press.held){
     let vx = 0, vy = 0;
     const now = performance.now();
@@ -603,7 +598,7 @@ function endPress(e, cancelled){
     st.mode = 'fly';
     bobo.classList.remove('grab');
   }
-  else if (!cancelled && Math.hypot(e.clientX - press.sx, e.clientY - press.sy) < 12){
+  else if (!cancelled && Math.hypot(e.clientX - press.sx, e.clientY - press.sy) <= 8){
     /* แตะเฉยๆ = กระโดดเล็กน้อย */
     if (st.mode === 'walk'){
       st.mode = 'fly';
