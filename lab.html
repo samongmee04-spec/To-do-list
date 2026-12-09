@@ -79,6 +79,7 @@ h1{
   pointer-events:auto;touch-action:none;cursor:grab;will-change:transform;
 }
 #bobo.grab{cursor:grabbing}
+#bobo,#bobo *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #bobo .rig{position:absolute;left:0;top:0;width:871px;height:1520px;transform-origin:435px 1520px}
 #bobo img{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none;user-select:none}
 
@@ -166,15 +167,8 @@ h1{
     <label>ชื่อโปรเจ็ก
       <input id="fName" maxlength="24" placeholder="สั้นๆ" autocomplete="off">
     </label>
-    <div class="seg" role="group" aria-label="ประเภท">
-      <button type="button" data-kind="url" class="on">ลิงก์ URL</button>
-      <button type="button" data-kind="html">HTML</button>
-    </div>
-    <label id="lUrl">ลิงก์
+    <label>ลิงก์ (URL)
       <input id="fUrl" placeholder="https://..." inputmode="url" autocomplete="off">
-    </label>
-    <label id="lHtml" hidden>โค้ด HTML
-      <textarea id="fHtml" placeholder="วางโค้ด HTML ทั้งหมดตรงนี้"></textarea>
     </label>
     <p class="err" id="fErr"></p>
     <div class="btns">
@@ -340,7 +334,7 @@ document.addEventListener('pointerdown', e => {
 function openFolder(f){
   if (f.type === 'url'){
     window.open(f.content, '_blank', 'noopener');
-  } else {
+  } else {  /* โฟลเดอร์ HTML รุ่นทดสอบที่สร้างไว้ก่อนหน้า */
     const url = URL.createObjectURL(new Blob([f.content], { type: 'text/html;charset=utf-8' }));
     window.open(url, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -352,24 +346,11 @@ const mCreate = document.getElementById('mCreate');
 const formCreate = document.getElementById('formCreate');
 const fName = document.getElementById('fName');
 const fUrl = document.getElementById('fUrl');
-const fHtml = document.getElementById('fHtml');
 const fErr = document.getElementById('fErr');
-const lUrl = document.getElementById('lUrl');
-const lHtml = document.getElementById('lHtml');
-let kind = 'url';
-
-function setKind(k){
-  kind = k;
-  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.kind === k));
-  lUrl.hidden = k !== 'url';
-  lHtml.hidden = k !== 'html';
-  fErr.textContent = '';
-}
-document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setKind(b.dataset.kind)));
 
 function openCreate(){
   formCreate.reset();
-  setKind('url');
+  fErr.textContent = '';
   mCreate.hidden = false;
   setTimeout(() => fName.focus(), 50);
 }
@@ -384,19 +365,11 @@ formCreate.addEventListener('submit', e => {
   const name = fName.value.trim();
   if (!name){ fErr.textContent = 'ใส่ชื่อโปรเจ็กก่อนนะ'; fName.focus(); return; }
 
-  let item;
-  if (kind === 'url'){
-    let u = fUrl.value.trim();
-    if (!u){ fErr.textContent = 'ใส่ลิงก์ก่อนนะ'; fUrl.focus(); return; }
-    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-    try { new URL(u); } catch { fErr.textContent = 'ลิงก์ไม่ถูกต้อง'; fUrl.focus(); return; }
-    item = { id: uid(), name, type: 'url', content: u, createdAt: Date.now() };
-  } else {
-    const h = fHtml.value;
-    if (!h.trim()){ fErr.textContent = 'วางโค้ด HTML ก่อนนะ'; fHtml.focus(); return; }
-    if (h.length > MAX_HTML){ fErr.textContent = 'โค้ดใหญ่เกินไป (สูงสุดประมาณ 4MB)'; return; }
-    item = { id: uid(), name, type: 'html', content: h, createdAt: Date.now() };
-  }
+  let u = fUrl.value.trim();
+  if (!u){ fErr.textContent = 'ใส่ลิงก์ก่อนนะ'; fUrl.focus(); return; }
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try { new URL(u); } catch { fErr.textContent = 'ลิงก์ไม่ถูกต้อง'; fUrl.focus(); return; }
+  const item = { id: uid(), name, type: 'url', content: u, createdAt: Date.now() };
 
   folders.push(item);
   if (!save()) { folders.pop(); return; }
@@ -481,7 +454,7 @@ for (const k in SPEC){
   el.style.transformOrigin = (s.pv[0] * s.sc) + 'px ' + (s.pv[1] * s.sc) + 'px';
 }
 
-const K = () => (innerWidth < 520 ? 0.17 : 0.22);
+const K = () => (innerWidth < 520 ? 0.105 : 0.15);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rad = d => d * Math.PI / 180;
 
@@ -571,7 +544,7 @@ function frame(now){
 
   bobo.style.transform = `translate(${st.x}px,${st.y}px) scale(${g.k})`;
   const lift = clamp(g.groundTop - st.y, 0, 600);
-  const sc = clamp(1 - lift / 520, 0.35, 1) * (g.k / 0.22);
+  const sc = clamp(1 - lift / 520, 0.35, 1) * (g.k / 0.15);
   const cx = st.x + g.w / 2;
   shadow.style.transform = `translate(${cx - 75}px,${g.floorY - 11}px) scale(${sc})`;
 
@@ -640,6 +613,7 @@ function endPress(e, cancelled){
   }
   press = null;
 }
+bobo.addEventListener('contextmenu', e => e.preventDefault());
 bobo.addEventListener('pointerup', e => endPress(e, false));
 bobo.addEventListener('pointercancel', e => endPress(e, true));
 
