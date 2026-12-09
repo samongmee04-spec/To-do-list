@@ -516,12 +516,11 @@ function geom(){
 }
 
 function setPose(p){
-  const sL = p.legL, sR = p.legR, aL = p.armL, aR = p.armR;
-  IMG.legL.style.transform = `rotate(${sL}deg)`;
-  IMG.legR.style.transform = `rotate(${sR}deg)`;
-  IMG.armL.style.transform = `rotate(${aL}deg)`;
-  IMG.armR.style.transform = `rotate(${aR}deg)`;
-  rig.style.transform = `translateY(${p.bob || 0}px) rotate(${p.tilt || 0}deg)`;
+  IMG.legL.style.transform = `translateY(${-(p.liftL || 0)}px) rotate(${p.legL}deg)`;
+  IMG.legR.style.transform = `translateY(${-(p.liftR || 0)}px) rotate(${p.legR}deg)`;
+  IMG.armL.style.transform = `rotate(${p.armL}deg)`;
+  IMG.armR.style.transform = `rotate(${p.armR}deg)`;
+  rig.style.transform = `translateY(${p.bob || 0}px) rotate(${p.tilt || 0}deg) scaleX(${p.face || 1})`;
 }
 
 /* เริ่มกลางจอ */
@@ -544,11 +543,14 @@ function frame(now){
     st.y = g.groundTop;
     st.phase += dt * 8.5;
     const s = Math.sin(st.phase);
+    /* ขาสลับกัน: ขาที่ก้าวไปข้างหน้าจะยกขึ้น และแขนฝั่งตรงข้ามแกว่งสวนทาง (ซ้ายคู่กับขาขวา) */
     setPose({
-      legL: 14 * s, legR: -14 * s,
-      armL: 6 - 12 * s, armR: -6 + 12 * s,
+      legL: 7 * s, legR: -7 * s,
+      liftL: Math.max(0, -s) * 70, liftR: Math.max(0, s) * 70,
+      armL: -11 * s, armR: 11 * s,
       bob: -Math.abs(Math.cos(st.phase)) * 9,
-      tilt: s * 1.5
+      tilt: s * 1.2,
+      face: st.dir
     });
   }
   else if (st.mode === 'held'){
@@ -556,7 +558,7 @@ function frame(now){
     setPose({
       legL: 9 * Math.sin(t * 6), legR: -9 * Math.sin(t * 6),
       armL: 152 + Math.sin(t * 9) * 6, armR: -152 - Math.sin(t * 9) * 6,
-      bob: 0, tilt: clamp(st.vx * 0.012, -14, 14)
+      bob: 0, tilt: clamp(st.vx * 0.012, -14, 14), face: st.dir
     });
   }
   else if (st.mode === 'fly'){
@@ -581,11 +583,12 @@ function frame(now){
         st.dir = (st.x + g.w / 2) < innerWidth / 2 ? 1 : -1;
       }
     }
+    if (Math.abs(st.vx) > 30) st.dir = st.vx > 0 ? 1 : -1;
     const airborne = st.y < g.groundTop - 2;
     setPose({
       legL: airborne ? 24 : 6, legR: airborne ? -24 : -6,
       armL: 150, armR: -150,
-      bob: 0, tilt: clamp(st.vx * 0.012, -18, 18)
+      bob: 0, tilt: clamp(st.vx * 0.012, -18, 18), face: st.dir
     });
   }
 
