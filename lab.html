@@ -120,6 +120,13 @@ h1{
   font:800 14px/1 'Nunito','Noto Sans Thai',sans-serif;cursor:pointer;
 }
 .seg button.on{background:#1c1e22;color:#fff}
+.pick{
+  display:flex;align-items:center;justify-content:center;width:100%;height:44px;margin:-2px 0 6px;
+  border:1.5px dashed #b9bec6;border-radius:12px;background:#fafbfc;color:#3b3f46;
+  font:800 14px/1 'Nunito','Noto Sans Thai',sans-serif;cursor:pointer;
+}
+.pick:active{transform:scale(.98)}
+.fileName{min-height:18px;margin:0 0 8px;font-size:13px;font-weight:700;color:#4a4e55;word-break:break-all}
 .err{min-height:18px;margin:0 0 6px;color:#d6392f;font-size:13px;font-weight:700}
 .btns{display:flex;gap:10px;margin-top:6px}
 .btns button{flex:1;height:46px;border-radius:14px;font:800 15px/1 'Nunito','Noto Sans Thai',sans-serif;cursor:pointer;border:none}
@@ -172,6 +179,9 @@ h1{
     <label>ลิงก์ (URL)
       <input id="fUrl" placeholder="https://..." inputmode="url" autocomplete="off">
     </label>
+    <button type="button" class="pick" id="fPick">📄 หรือเลือกไฟล์ .html จากเครื่อง</button>
+    <input type="file" id="fFile" accept=".html,.htm,text/html" hidden>
+    <p class="fileName" id="fFileName"></p>
     <p class="err" id="fErr"></p>
     <div class="btns">
       <button type="button" class="ghost" id="fCancel">ยกเลิก</button>
@@ -354,8 +364,31 @@ const fName = document.getElementById('fName');
 const fUrl = document.getElementById('fUrl');
 const fErr = document.getElementById('fErr');
 
+let pendingHtml = null;
+const fPick = document.getElementById('fPick');
+const fFile = document.getElementById('fFile');
+const fFileName = document.getElementById('fFileName');
+fPick.addEventListener('click', () => fFile.click());
+fFile.addEventListener('change', () => {
+  const f = fFile.files[0];
+  if (!f) return;
+  if (f.size > MAX_HTML){ fErr.textContent = 'ไฟล์ใหญ่เกินไป (สูงสุดประมาณ 4MB)'; fFile.value = ''; return; }
+  f.text().then(t => {
+    pendingHtml = t;
+    fUrl.value = '';
+    fFileName.textContent = 'ไฟล์ที่เลือก: ' + f.name;
+    if (!fName.value.trim()) fName.value = f.name.replace(/\.html?$/i, '');
+    fErr.textContent = '';
+  });
+});
+fUrl.addEventListener('input', () => {
+  if (pendingHtml !== null){ pendingHtml = null; fFile.value = ''; fFileName.textContent = ''; }
+});
+
 function openCreate(){
   formCreate.reset();
+  pendingHtml = null;
+  fFileName.textContent = '';
   fErr.textContent = '';
   mCreate.hidden = false;
   setTimeout(() => fName.focus(), 50);
@@ -371,14 +404,19 @@ formCreate.addEventListener('submit', e => {
   const name = fName.value.trim();
   if (!name){ fErr.textContent = 'ใส่ชื่อโปรเจ็กก่อนนะ'; fName.focus(); return; }
 
-  let u = fUrl.value.trim();
-  if (!u){ fErr.textContent = 'ใส่ลิงก์ก่อนนะ'; fUrl.focus(); return; }
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u) && !/^https?:\/\//i.test(u)){
-    fErr.textContent = 'ใช้ได้เฉพาะลิงก์เว็บ (ขึ้นต้นด้วย https://) ไม่ใช่ไฟล์ในเครื่อง'; fUrl.focus(); return;
+  let item;
+  if (pendingHtml !== null){
+    item = { id: uid(), name, type: 'html', content: pendingHtml, createdAt: Date.now() };
+  } else {
+    let u = fUrl.value.trim();
+    if (!u){ fErr.textContent = 'ใส่ลิงก์หรือเลือกไฟล์ .html ก่อนนะ'; fUrl.focus(); return; }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u) && !/^https?:\/\//i.test(u)){
+      fErr.textContent = 'ใช้ได้เฉพาะลิงก์เว็บ (ขึ้นต้นด้วย https://) ไม่ใช่ไฟล์ในเครื่อง'; fUrl.focus(); return;
+    }
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    try { new URL(u); } catch { fErr.textContent = 'ลิงก์ไม่ถูกต้อง'; fUrl.focus(); return; }
+    item = { id: uid(), name, type: 'url', content: u, createdAt: Date.now() };
   }
-  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-  try { new URL(u); } catch { fErr.textContent = 'ลิงก์ไม่ถูกต้อง'; fUrl.focus(); return; }
-  const item = { id: uid(), name, type: 'url', content: u, createdAt: Date.now() };
 
   folders.push(item);
   if (!save()) { folders.pop(); return; }
