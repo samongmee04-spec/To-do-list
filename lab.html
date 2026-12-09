@@ -82,6 +82,7 @@ h1{
 #bobo,#bobo *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #bobo .rig{position:absolute;left:0;top:0;width:871px;height:1520px;transform-origin:435px 1520px}
 #bobo img{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none;user-select:none}
+#bobo .grab-zone{position:absolute;left:-420px;top:-320px;width:1711px;height:2160px;background:transparent}
 
 /* ---------- ปุ่มสร้างโฟลเดอร์ ---------- */
 #createBtn{
@@ -147,6 +148,7 @@ h1{
 <div id="stage" aria-hidden="false">
   <div id="shadow"></div>
   <div id="bobo" role="img" aria-label="Bobo">
+    <div class="grab-zone"></div>
     <div class="rig">
       <img class="leg" id="legL" src="assets/lab/legL.webp" alt="" draggable="false">
       <img class="leg" id="legR" src="assets/lab/legR.webp" alt="" draggable="false">
@@ -333,6 +335,10 @@ document.addEventListener('pointerdown', e => {
 
 function openFolder(f){
   if (f.type === 'url'){
+    if (!/^https?:\/\//i.test(f.content)){
+      toast('ลิงก์นี้ไม่ใช่เว็บ กดค้างแล้วลบ แล้วสร้างใหม่ด้วย https://');
+      return;
+    }
     window.open(f.content, '_blank', 'noopener');
   } else {  /* โฟลเดอร์ HTML รุ่นทดสอบที่สร้างไว้ก่อนหน้า */
     const url = URL.createObjectURL(new Blob([f.content], { type: 'text/html;charset=utf-8' }));
@@ -367,6 +373,9 @@ formCreate.addEventListener('submit', e => {
 
   let u = fUrl.value.trim();
   if (!u){ fErr.textContent = 'ใส่ลิงก์ก่อนนะ'; fUrl.focus(); return; }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u) && !/^https?:\/\//i.test(u)){
+    fErr.textContent = 'ใช้ได้เฉพาะลิงก์เว็บ (ขึ้นต้นด้วย https://) ไม่ใช่ไฟล์ในเครื่อง'; fUrl.focus(); return;
+  }
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
   try { new URL(u); } catch { fErr.textContent = 'ลิงก์ไม่ถูกต้อง'; fUrl.focus(); return; }
   const item = { id: uid(), name, type: 'url', content: u, createdAt: Date.now() };
