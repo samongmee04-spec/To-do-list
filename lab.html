@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d9dade">
+<title>Bobo's Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+Thai:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;
+  font-family:'Nunito','Noto Sans Thai',system-ui,sans-serif;color:#2b2e33;
+  background:#dfe0e2 url(assets/lab/bg.jpg) center/cover no-repeat fixed;
+  -webkit-user-select:none;user-select:none;
+}
+
+/* ---------- หัวหน้า ---------- */
+header{flex:none;display:flex;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top) + 16px) 22px 6px}
+.back{
+  width:44px;height:44px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:#1c1e22;color:#fff;text-decoration:none;font-size:22px;font-weight:800;
+}
+.back:active{transform:scale(.95)}
+h1{
+  margin:0;font-family:'Nunito','Noto Sans Thai',sans-serif;font-weight:900;
+  font-size:clamp(34px,8.5vw,72px);line-height:1.05;letter-spacing:1px;color:#23262b;
+  text-shadow:0 2px 0 rgba(255,255,255,.55);
+}
+
+/* ---------- พื้นที่โฟลเดอร์ ---------- */
+#grid{
+  flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  padding:18px 22px 340px;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:28px 18px;justify-items:center;align-content:start;
+}
+.empty{grid-column:1/-1;text-align:center;color:#6b6f76;font-weight:700;margin-top:30px;font-size:15px}
+
+.slot{width:150px;display:flex;justify-content:center}
+.folder{
+  position:relative;width:150px;cursor:pointer;
+  animation:floaty var(--s,3.6s) ease-in-out var(--d,0s) infinite;
+  -webkit-touch-callout:none;touch-action:manipulation;
+}
+.folder.pop{animation:pop .5s cubic-bezier(.2,1.4,.4,1) both, floaty var(--s,3.6s) ease-in-out .5s infinite}
+.folder img{display:block;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 10px 8px rgba(40,40,40,.22))}
+.fname{
+  position:absolute;left:14%;right:14%;top:61%;transform:translateY(-50%);
+  text-align:center;color:#000;font-weight:900;font-size:15px;line-height:1.15;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  word-break:break-word;pointer-events:none;
+}
+.del{
+  position:absolute;top:calc(50% - 16px);right:-18px;width:32px;height:32px;border-radius:50%;
+  border:2px solid #fff;background:#e5484d;color:#fff;font:800 16px/1 'Nunito',sans-serif;
+  display:none;place-items:center;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.25);z-index:3;
+}
+.folder.show-del .del{display:grid;animation:pop .25s cubic-bezier(.2,1.4,.4,1) both}
+.folder.show-del{animation-play-state:paused}
+.folder.gone{animation:shrink .3s ease-in forwards}
+
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes shrink{to{transform:scale(.4);opacity:0}}
+
+/* ---------- Bobo ---------- */
+#stage{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+#shadow{
+  position:absolute;left:0;top:0;width:150px;height:22px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(0,0,0,.28),rgba(0,0,0,0));
+  transform-origin:center;
+}
+#bobo{
+  position:absolute;left:0;top:0;width:871px;height:1520px;transform-origin:0 0;
+  pointer-events:auto;touch-action:none;cursor:grab;will-change:transform;
+}
+#bobo.grab{cursor:grabbing}
+#bobo .rig{position:absolute;left:0;top:0;width:871px;height:1520px;transform-origin:435px 1520px}
+#bobo img{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none;user-select:none}
+
+/* ---------- ปุ่มสร้างโฟลเดอร์ ---------- */
+#createBtn{
+  position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);
+  z-index:6;height:52px;padding:0 26px;border:none;border-radius:26px;background:#1c1e22;color:#fff;
+  font:800 16px/1 'Nunito','Noto Sans Thai',sans-serif;letter-spacing:.3px;cursor:pointer;
+  box-shadow:0 10px 22px rgba(0,0,0,.22);display:flex;align-items:center;gap:8px;
+}
+#createBtn:active{transform:translateX(-50%) scale(.96)}
+#createBtn b{font-size:22px;line-height:1;font-weight:900}
+
+/* ---------- ป๊อปอัพ ---------- */
+.mbg{
+  position:fixed;inset:0;z-index:20;background:rgba(25,27,31,.4);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.mbg[hidden]{display:none}
+.modal{
+  width:min(100%,380px);background:#fff;border-radius:22px;padding:22px 20px 18px;
+  box-shadow:0 20px 50px rgba(0,0,0,.25);-webkit-user-select:text;user-select:text;
+  animation:pop .25s cubic-bezier(.2,1.2,.4,1) both;
+}
+.modal h2{margin:0 0 14px;font-size:20px;font-weight:900}
+.modal p.msg{margin:0 0 12px;font-size:15px;line-height:1.5;color:#4a4e55;word-break:break-word}
+.modal label{display:block;font-size:13px;font-weight:800;color:#5b6068;margin-bottom:12px}
+.modal input,.modal textarea{
+  display:block;width:100%;margin-top:6px;padding:11px 12px;border:1.5px solid #d5d8dd;border-radius:12px;
+  font:600 15px/1.4 'Nunito','Noto Sans Thai',sans-serif;color:#23262b;background:#fafbfc;outline:none;
+}
+.modal input:focus,.modal textarea:focus{border-color:#1c1e22}
+.modal textarea{resize:vertical;min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.seg{display:flex;background:#eef0f2;border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{
+  flex:1;height:36px;border:none;border-radius:9px;background:transparent;color:#5b6068;
+  font:800 14px/1 'Nunito','Noto Sans Thai',sans-serif;cursor:pointer;
+}
+.seg button.on{background:#1c1e22;color:#fff}
+.err{min-height:18px;margin:0 0 6px;color:#d6392f;font-size:13px;font-weight:700}
+.btns{display:flex;gap:10px;margin-top:6px}
+.btns button{flex:1;height:46px;border-radius:14px;font:800 15px/1 'Nunito','Noto Sans Thai',sans-serif;cursor:pointer;border:none}
+.btns .ghost{background:#eef0f2;color:#3b3f46}
+.btns .solid{background:#1c1e22;color:#fff}
+.btns .danger{background:#e5484d;color:#fff}
+.btns button:active{transform:scale(.97)}
+
+#toast{
+  position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:30;background:#1c1e22;color:#fff;
+  padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;
+  max-width:90vw;text-align:center;
+}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="index.html" aria-label="กลับ">‹</a>
+  <h1>Bobo's Lab</h1>
+</header>
+
+<main id="grid" aria-label="โปรเจ็กทดลอง"></main>
+
+<div id="stage" aria-hidden="false">
+  <div id="shadow"></div>
+  <div id="bobo" role="img" aria-label="Bobo">
+    <div class="rig">
+      <img class="leg" id="legL" src="assets/lab/legL.webp" alt="" draggable="false">
+      <img class="leg" id="legR" src="assets/lab/legR.webp" alt="" draggable="false">
+      <img id="body" src="assets/lab/body.webp" alt="" draggable="false" style="left:0;top:0;width:871px;height:1191px">
+      <img class="arm" id="armL" src="assets/lab/armL.webp" alt="" draggable="false">
+      <img class="arm" id="armR" src="assets/lab/armR.webp" alt="" draggable="false">
+    </div>
+  </div>
+</div>
+
+<button id="createBtn" type="button"><b>+</b> สร้างโฟลเดอร์</button>
+<div id="toast" role="status"></div>
+
+<!-- ป๊อปอัพสร้างโฟลเดอร์ -->
+<div class="mbg" id="mCreate" hidden>
+  <form class="modal" id="formCreate" role="dialog" aria-modal="true" aria-labelledby="mcTitle" novalidate>
+    <h2 id="mcTitle">โฟลเดอร์ใหม่</h2>
+    <label>ชื่อโปรเจ็ก
+      <input id="fName" maxlength="24" placeholder="สั้นๆ" autocomplete="off">
+    </label>
+    <div class="seg" role="group" aria-label="ประเภท">
+      <button type="button" data-kind="url" class="on">ลิงก์ URL</button>
+      <button type="button" data-kind="html">HTML</button>
+    </div>
+    <label id="lUrl">ลิงก์
+      <input id="fUrl" placeholder="https://..." inputmode="url" autocomplete="off">
+    </label>
+    <label id="lHtml" hidden>โค้ด HTML
+      <textarea id="fHtml" placeholder="วางโค้ด HTML ทั้งหมดตรงนี้"></textarea>
+    </label>
+    <p class="err" id="fErr"></p>
+    <div class="btns">
+      <button type="button" class="ghost" id="fCancel">ยกเลิก</button>
+      <button type="submit" class="solid" id="fOk">ตกลง</button>
+    </div>
+  </form>
+</div>
+
+<!-- ป๊อปอัพยืนยันการลบ -->
+<div class="mbg" id="mDel" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mdTitle">
+    <h2 id="mdTitle">ลบโฟลเดอร์นี้?</h2>
+    <p class="msg" id="mdMsg"></p>
+    <div class="btns">
+      <button type="button" class="ghost" id="dCancel">ยกเลิก</button>
+      <button type="button" class="danger" id="dOk">ลบ</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* =========================================================
+ *  โฟลเดอร์ (เก็บใน localStorage ของเบราว์เซอร์นี้)
+ * ========================================================= */
+const KEY = 'bobo-lab-folders-v1';
+const MAX_HTML = 4000000;
+let folders = load();
+
+function load(){
+  try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch { return []; }
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(folders)); return true; }
+  catch { toast('บันทึกไม่ได้ (พื้นที่เต็ม) ลองลบบางโฟลเดอร์ออก'); return false; }
+}
+
+/* ---------- ซิงก์ Firebase (ใช้ค่า config เดียวกับหน้า To Do ที่ตั้งไว้ในเครื่องนี้) ---------- */
+const LS_FB_CONFIG = 'jd_fb_config';
+const FB_PATH = 'lab/folders';
+let fbDb = null, fbFirst = true;
+(function connectFirebase(){
+  let cfg = null;
+  try { cfg = JSON.parse(localStorage.getItem(LS_FB_CONFIG) || 'null'); } catch {}
+  if (!cfg || !cfg.databaseURL || !window.firebase || !firebase.database) return;
+  try {
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+    fbDb = app.database();
+    fbDb.ref(FB_PATH).on('value', snap => applyRemote(snap.val()),
+      err => toast('อ่าน Firebase ไม่ได้: ' + err.message));
+  } catch (e) { fbDb = null; }
+})();
+
+function applyRemote(v){
+  const remote = v ? Object.values(v).filter(x => x && x.id) : [];
+  let list = remote;
+  if (fbFirst){
+    /* ครั้งแรกของเครื่องนี้: โฟลเดอร์ที่มีในเครื่องแต่ยังไม่อยู่บน Firebase ให้อัปขึ้นไป (ไม่ทับของเดิม) */
+    fbFirst = false;
+    const ids = new Set(remote.map(x => x.id));
+    const extra = folders.filter(f => !ids.has(f.id));
+    extra.forEach(f => fbDb.ref(FB_PATH + '/' + f.id).set(f).catch(() => {}));
+    list = remote.concat(extra);
+  }
+  list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const same = list.length === folders.length && list.every((x, i) => x.id === folders[i].id);
+  folders = list;
+  save();
+  if (!same) render();
+}
+
+const grid = document.getElementById('grid');
+
+function render(){
+  grid.textContent = '';
+  if (!folders.length){
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = 'ยังไม่มีโฟลเดอร์ · กด + สร้างโฟลเดอร์';
+    grid.appendChild(e);
+    return;
+  }
+  folders.forEach(f => grid.appendChild(makeCard(f)));
+}
+
+function makeCard(f, isNew){
+  const slot = document.createElement('div');
+  slot.className = 'slot';
+  const card = document.createElement('div');
+  card.className = 'folder' + (isNew ? ' pop' : '');
+  card.dataset.id = f.id;
+  card.style.setProperty('--d', (-Math.random() * 3).toFixed(2) + 's');
+  card.style.setProperty('--s', (3.2 + Math.random() * 1.2).toFixed(2) + 's');
+
+  const img = document.createElement('img');
+  img.src = 'assets/lab/folder.webp';
+  img.alt = '';
+  img.draggable = false;
+
+  const name = document.createElement('span');
+  name.className = 'fname';
+  name.textContent = f.name;
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'del';
+  del.setAttribute('aria-label', 'ลบโฟลเดอร์');
+  del.textContent = '✕';
+
+  card.append(img, name, del);
+  slot.appendChild(card);
+  bindCard(card, f.id);
+  return slot;
+}
+
+/* แตะ = เปิด · กดค้าง = โชว์ปุ่มปิด (ลบ) */
+let pressTimer = null, longDone = false, pressStart = null;
+function bindCard(card, id){
+  card.addEventListener('contextmenu', e => e.preventDefault());
+  card.addEventListener('pointerdown', e => {
+    longDone = false;
+    pressStart = { x: e.clientX, y: e.clientY };
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      longDone = true;
+      document.querySelectorAll('.folder.show-del').forEach(c => c.classList.remove('show-del'));
+      card.classList.add('show-del');
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, 480);
+  });
+  card.addEventListener('pointermove', e => {
+    if (pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) clearTimeout(pressTimer);
+  });
+  const cancel = () => clearTimeout(pressTimer);
+  card.addEventListener('pointerup', cancel);
+  card.addEventListener('pointercancel', cancel);
+  card.addEventListener('pointerleave', cancel);
+
+  card.addEventListener('click', e => {
+    if (longDone) { longDone = false; return; }
+    if (card.classList.contains('show-del')) { card.classList.remove('show-del'); return; }
+    const f = folders.find(x => x.id === id);
+    if (f) openFolder(f);
+  });
+  card.querySelector('.del').addEventListener('click', e => {
+    e.stopPropagation();
+    askDelete(id);
+  });
+}
+
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('.folder.show-del')) {
+    document.querySelectorAll('.folder.show-del').forEach(c => c.classList.remove('show-del'));
+  }
+});
+
+function openFolder(f){
+  if (f.type === 'url'){
+    window.open(f.content, '_blank', 'noopener');
+  } else {
+    const url = URL.createObjectURL(new Blob([f.content], { type: 'text/html;charset=utf-8' }));
+    window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+}
+
+/* ---------- สร้างโฟลเดอร์ ---------- */
+const mCreate = document.getElementById('mCreate');
+const formCreate = document.getElementById('formCreate');
+const fName = document.getElementById('fName');
+const fUrl = document.getElementById('fUrl');
+const fHtml = document.getElementById('fHtml');
+const fErr = document.getElementById('fErr');
+const lUrl = document.getElementById('lUrl');
+const lHtml = document.getElementById('lHtml');
+let kind = 'url';
+
+function setKind(k){
+  kind = k;
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.kind === k));
+  lUrl.hidden = k !== 'url';
+  lHtml.hidden = k !== 'html';
+  fErr.textContent = '';
+}
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setKind(b.dataset.kind)));
+
+function openCreate(){
+  formCreate.reset();
+  setKind('url');
+  mCreate.hidden = false;
+  setTimeout(() => fName.focus(), 50);
+}
+function closeCreate(){ mCreate.hidden = true; }
+
+document.getElementById('createBtn').addEventListener('click', openCreate);
+document.getElementById('fCancel').addEventListener('click', closeCreate);
+mCreate.addEventListener('pointerdown', e => { if (e.target === mCreate) closeCreate(); });
+
+formCreate.addEventListener('submit', e => {
+  e.preventDefault();
+  const name = fName.value.trim();
+  if (!name){ fErr.textContent = 'ใส่ชื่อโปรเจ็กก่อนนะ'; fName.focus(); return; }
+
+  let item;
+  if (kind === 'url'){
+    let u = fUrl.value.trim();
+    if (!u){ fErr.textContent = 'ใส่ลิงก์ก่อนนะ'; fUrl.focus(); return; }
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    try { new URL(u); } catch { fErr.textContent = 'ลิงก์ไม่ถูกต้อง'; fUrl.focus(); return; }
+    item = { id: uid(), name, type: 'url', content: u, createdAt: Date.now() };
+  } else {
+    const h = fHtml.value;
+    if (!h.trim()){ fErr.textContent = 'วางโค้ด HTML ก่อนนะ'; fHtml.focus(); return; }
+    if (h.length > MAX_HTML){ fErr.textContent = 'โค้ดใหญ่เกินไป (สูงสุดประมาณ 4MB)'; return; }
+    item = { id: uid(), name, type: 'html', content: h, createdAt: Date.now() };
+  }
+
+  folders.push(item);
+  if (!save()) { folders.pop(); return; }
+  if (fbDb) fbDb.ref(FB_PATH + '/' + item.id).set(item).catch(() => toast('ซิงก์ Firebase ไม่สำเร็จ'));
+  closeCreate();
+  const empty = grid.querySelector('.empty');
+  if (empty) empty.remove();
+  grid.appendChild(makeCard(item, true));
+  setTimeout(() => {
+    const el = grid.querySelector(`[data-id="${item.id}"]`);
+    if (el) el.classList.remove('pop');
+  }, 700);
+});
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* ---------- ยืนยันลบ ---------- */
+const mDel = document.getElementById('mDel');
+let delId = null;
+function askDelete(id){
+  const f = folders.find(x => x.id === id);
+  if (!f) return;
+  delId = id;
+  document.getElementById('mdMsg').textContent = `ลบ "${f.name}" ออกจาก Lab ถาวร`;
+  mDel.hidden = false;
+}
+document.getElementById('dCancel').addEventListener('click', () => {
+  mDel.hidden = true; delId = null;
+  document.querySelectorAll('.folder.show-del').forEach(c => c.classList.remove('show-del'));
+});
+mDel.addEventListener('pointerdown', e => { if (e.target === mDel) { mDel.hidden = true; delId = null; } });
+document.getElementById('dOk').addEventListener('click', () => {
+  if (!delId) return;
+  const id = delId;
+  mDel.hidden = true; delId = null;
+  const idx = folders.findIndex(x => x.id === id);
+  if (idx < 0) return;
+  const card = grid.querySelector(`[data-id="${id}"]`);
+  folders.splice(idx, 1);
+  save();
+  if (fbDb) fbDb.ref(FB_PATH + '/' + id).remove().catch(() => toast('ลบบน Firebase ไม่สำเร็จ'));
+  if (card){
+    card.classList.add('gone');
+    setTimeout(() => { render(); }, 300);
+  } else render();
+});
+
+/* ---------- ข้อความสั้นๆ ---------- */
+let toastT = null;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400);
+}
+
+/* =========================================================
+ *  Bobo: เดิน · กดค้างแล้วลาก · โยน · แตะ = กระโดด
+ *  หน่วยในโค้ด: px ของภาพตัวละคร (871 x 1520) แล้วย่อด้วย K
+ * ========================================================= */
+const W0 = 871, H0 = 1520;
+const FLOOR_GAP = 96;            // ระยะจากขอบล่างจอถึงพื้นที่ Bobo เดิน (เหนือปุ่มสร้าง)
+const bobo = document.getElementById('bobo');
+const rig = bobo.querySelector('.rig');
+const shadow = document.getElementById('shadow');
+
+/* จุดต่อของแต่ละชิ้น (พิกัดภาพลำตัว 871x1191)
+ *  at = จุดที่ต่อเข้ากับตัว, pv = จุดหมุนในภาพชิ้นนั้น (หน่วยพิกเซลของภาพชิ้นที่ตัด), sc = ย่อส่วน */
+const SPEC = {
+  legL: { el: 'legL', sc: 0.37, pv: [205, 134], at: [331, 1163], cw: 442, ch: 1099 },
+  legR: { el: 'legR', sc: 0.37, pv: [233, 63],  at: [611, 1163], cw: 470, ch: 1108 },
+  armL: { el: 'armL', sc: 0.49, pv: [372, 133], at: [301, 863],  cw: 410, ch: 1078 },
+  armR: { el: 'armR', sc: 0.49, pv: [55, 150],  at: [831, 863],  cw: 368, ch: 1116 }
+};
+const IMG = {};
+for (const k in SPEC){
+  const s = SPEC[k], el = document.getElementById(s.el);
+  IMG[k] = el;
+  el.style.left = (s.at[0] - s.pv[0] * s.sc) + 'px';
+  el.style.top = (s.at[1] - s.pv[1] * s.sc) + 'px';
+  el.style.width = (s.cw * s.sc) + 'px';
+  el.style.height = (s.ch * s.sc) + 'px';
+  el.style.transformOrigin = (s.pv[0] * s.sc) + 'px ' + (s.pv[1] * s.sc) + 'px';
+}
+
+const K = () => (innerWidth < 520 ? 0.17 : 0.22);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rad = d => d * Math.PI / 180;
+
+const st = { x: 0, y: 0, vx: 0, vy: 0, dir: 1, phase: 0, mode: 'walk' };
+window.__bobo = st; // ไว้ตรวจสอบท่าทาง
+
+function geom(){
+  const k = K();
+  const w = W0 * k, h = H0 * k;
+  const floorY = innerHeight - FLOOR_GAP;
+  return { k, w, h, floorY, groundTop: floorY - h, minX: 6, maxX: Math.max(6, innerWidth - w - 6) };
+}
+
+function setPose(p){
+  const sL = p.legL, sR = p.legR, aL = p.armL, aR = p.armR;
+  IMG.legL.style.transform = `rotate(${sL}deg)`;
+  IMG.legR.style.transform = `rotate(${sR}deg)`;
+  IMG.armL.style.transform = `rotate(${aL}deg)`;
+  IMG.armR.style.transform = `rotate(${aR}deg)`;
+  rig.style.transform = `translateY(${p.bob || 0}px) rotate(${p.tilt || 0}deg)`;
+}
+
+/* เริ่มกลางจอ */
+(function init(){
+  const g = geom();
+  st.x = (innerWidth - g.w) / 2;
+  st.y = g.groundTop;
+})();
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  const g = geom();
+
+  if (st.mode === 'walk'){
+    st.x += st.dir * 72 * dt;
+    if (st.x <= g.minX){ st.x = g.minX; st.dir = 1; }
+    if (st.x >= g.maxX){ st.x = g.maxX; st.dir = -1; }
+    st.y = g.groundTop;
+    st.phase += dt * 8.5;
+    const s = Math.sin(st.phase);
+    setPose({
+      legL: 14 * s, legR: -14 * s,
+      armL: 6 - 12 * s, armR: -6 + 12 * s,
+      bob: -Math.abs(Math.cos(st.phase)) * 9,
+      tilt: s * 1.5
+    });
+  }
+  else if (st.mode === 'held'){
+    const t = now / 1000;
+    setPose({
+      legL: 9 * Math.sin(t * 6), legR: -9 * Math.sin(t * 6),
+      armL: 152 + Math.sin(t * 9) * 6, armR: -152 - Math.sin(t * 9) * 6,
+      bob: 0, tilt: clamp(st.vx * 0.012, -14, 14)
+    });
+  }
+  else if (st.mode === 'fly'){
+    st.vy += 2400 * dt;
+    st.x += st.vx * dt;
+    st.y += st.vy * dt;
+
+    if (st.x < g.minX){ st.x = g.minX; st.vx = Math.abs(st.vx) * 0.6; }
+    if (st.x > g.maxX){ st.x = g.maxX; st.vx = -Math.abs(st.vx) * 0.6; }
+
+    let landed = false;
+    if (st.y >= g.groundTop){
+      st.y = g.groundTop;
+      if (st.vy > 260){ st.vy = -st.vy * 0.45; st.vx *= 0.82; }
+      else { st.vy = 0; landed = true; }
+    }
+    if (landed){
+      st.vx *= Math.exp(-7 * dt);
+      if (Math.abs(st.vx) < 30){
+        st.vx = 0;
+        st.mode = 'walk';
+        st.dir = (st.x + g.w / 2) < innerWidth / 2 ? 1 : -1;
+      }
+    }
+    const airborne = st.y < g.groundTop - 2;
+    setPose({
+      legL: airborne ? 24 : 6, legR: airborne ? -24 : -6,
+      armL: 150, armR: -150,
+      bob: 0, tilt: clamp(st.vx * 0.012, -18, 18)
+    });
+  }
+
+  bobo.style.transform = `translate(${st.x}px,${st.y}px) scale(${g.k})`;
+  const lift = clamp(g.groundTop - st.y, 0, 600);
+  const sc = clamp(1 - lift / 520, 0.35, 1) * (g.k / 0.22);
+  const cx = st.x + g.w / 2;
+  shadow.style.transform = `translate(${cx - 75}px,${g.floorY - 11}px) scale(${sc})`;
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- การสัมผัส Bobo ---------- */
+let press = null;
+bobo.addEventListener('pointerdown', e => {
+  if (st.mode === 'held') return;
+  bobo.setPointerCapture(e.pointerId);
+  press = {
+    id: e.pointerId, sx: e.clientX, sy: e.clientY,
+    ox: e.clientX - st.x, oy: e.clientY - st.y,
+    held: false, samples: [], timer: null
+  };
+  press.timer = setTimeout(() => {
+    if (!press) return;
+    press.held = true;
+    st.mode = 'held';
+    st.vx = 0; st.vy = 0;
+    bobo.classList.add('grab');
+    if (navigator.vibrate) navigator.vibrate(15);
+  }, 320);
+});
+
+bobo.addEventListener('pointermove', e => {
+  if (!press || e.pointerId !== press.id) return;
+  if (!press.held){
+    if (Math.hypot(e.clientX - press.sx, e.clientY - press.sy) > 12) clearTimeout(press.timer);
+    return;
+  }
+  const g = geom();
+  st.x = clamp(e.clientX - press.ox, -g.w * 0.4, innerWidth - g.w * 0.6);
+  st.y = clamp(e.clientY - press.oy, -g.h * 0.3, innerHeight - g.h * 0.3);
+  const now = performance.now();
+  press.samples.push({ x: st.x, y: st.y, t: now });
+  press.samples = press.samples.filter(s => now - s.t < 140);
+});
+
+function endPress(e, cancelled){
+  if (!press || e.pointerId !== press.id) return;
+  clearTimeout(press.timer);
+  if (press.held){
+    let vx = 0, vy = 0;
+    const now = performance.now();
+    const recent = press.samples.filter(s => now - s.t < 140);
+    if (!cancelled && recent.length >= 2){
+      const a = recent[0], b = recent[recent.length - 1];
+      const dt = Math.max(0.016, (b.t - a.t) / 1000);
+      vx = clamp((b.x - a.x) / dt, -2600, 2600);
+      vy = clamp((b.y - a.y) / dt, -2600, 2600);
+    }
+    st.vx = vx; st.vy = vy;
+    st.mode = 'fly';
+    bobo.classList.remove('grab');
+  }
+  else if (!cancelled && Math.hypot(e.clientX - press.sx, e.clientY - press.sy) < 12){
+    /* แตะเฉยๆ = กระโดดเล็กน้อย */
+    if (st.mode === 'walk'){
+      st.mode = 'fly';
+      st.vy = -980;
+      st.vx = st.dir * 150;
+    }
+  }
+  press = null;
+}
+bobo.addEventListener('pointerup', e => endPress(e, false));
+bobo.addEventListener('pointercancel', e => endPress(e, true));
+
+/* ปรับตำแหน่งเมื่อหมุนจอ */
+addEventListener('resize', () => {
+  const g = geom();
+  st.x = clamp(st.x, g.minX, g.maxX);
+  if (st.mode === 'walk') st.y = g.groundTop;
+});
+
+/* ---------- เริ่มต้น ---------- */
+render();
+})();
+</script>
+</body>
+</html>

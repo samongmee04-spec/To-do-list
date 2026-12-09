@@ -343,6 +343,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
   #scOffice .opill{padding:0 9px}
   #scOffice .obranch{font-size:11px;letter-spacing:.8px}
   #scOffice .opdf{font-size:10.5px;letter-spacing:.8px;padding:0 8px}
+  #scOffice .oplab{font-size:10px;letter-spacing:.4px;padding:0 6px}
+  #scOffice #oToday{white-space:nowrap;font-size:10.5px;letter-spacing:.4px;padding:0 5px}
+  #scOffice .obar{gap:4px}
+  #scOffice .otitle{letter-spacing:.6px}
+  #scOffice .oback{width:30px;height:30px;border-radius:10px}
+  #scOffice .obranch{padding:0 7px}
+  #scOffice .otitle{font-size:16px}
 }
 @media (min-width:520px){
   /* จอกว้างกว่ามือถือ (รวมหน้าต่าง Chrome ที่ซูมอยู่): เต็มจอ ไม่เห็นท้องฟ้าด้านข้าง */
@@ -1253,6 +1260,7 @@ body.note-open{overflow:hidden;}
   <div class="obar">
     <button class="oback" data-go="scHome" aria-label="กลับ"></button>
     <div class="otitle">OFFICE</div>
+    <a class="opill opdf oplab" href="lab.html" target="_blank" rel="noopener">LAB</a>
     <a class="opill opdf" href="https://samongmee04-spec.github.io/dy-dx/" target="_blank" rel="noopener">PDF</a>
     <a class="opill obranch" href="https://amoney-branch.web.app" target="_blank" rel="noopener">BRANCH</a>
     <button class="opill" id="oToday"></button>
