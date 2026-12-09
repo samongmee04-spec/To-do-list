@@ -501,7 +501,7 @@ for (const k in SPEC){
   el.style.transformOrigin = (s.pv[0] * s.sc) + 'px ' + (s.pv[1] * s.sc) + 'px';
 }
 
-const K = () => (innerWidth < 520 ? 0.085 : 0.15);
+const K = () => (innerWidth < 520 ? 0.12 : 0.15);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rad = d => d * Math.PI / 180;
 
