@@ -343,6 +343,63 @@ document.addEventListener('pointerdown', e => {
   }
 });
 
+
+/* Schedule only the original AI Learning Studio files. Keep the saved HTML intact. */
+function learningDocument(html){
+  if (!/<title>AI Learning Studio(?: V2 — Smart Calendar)?<\/title>/i.test(html) ||
+      !html.includes("key='ai-learning-studio-v1'") || !/(let|const) courses=\[/.test(html)) return html;
+  function installStudyPlan(){
+    const legacy=typeof snapshot!=='function';
+    const marker=key+'-schedule-20261214';
+    function rebuild(){
+      const next={};
+      for(const [date,items] of Object.entries(plan)){
+        const completed=items.filter(x=>state.done[x.id]);
+        if(completed.length) next[date]=completed;
+      }
+      const d=dateObj(today);
+      for(const c of courses){
+        if(state.done[c.id]) continue;
+        let left=c.min;
+        while(left>0){
+          const k=localKey(d), limit=[0,6].includes(d.getDay())?120:60;
+          const items=next[k]??=[];
+          const free=limit-items.reduce((sum,x)=>sum+x.min,0);
+          if(free>0){
+            const min=Math.min(left,free);
+            items.push({id:c.id,min});
+            left-=min;
+          }
+          if(free<=0 || left>0) d.setDate(d.getDate()+1);
+        }
+      }
+      if(typeof snapshot==='function') snapshot();
+      state.locks={}; state.limits={};
+      if(legacy){for(const date of Object.keys(plan)) delete plan[date]; Object.assign(plan,next)}
+      else {plan=next; state.plan=plan;}
+      save(); render();
+      if(storageOK) try{localStorage.setItem(marker,'1')}catch{}
+      if(typeof notice==='function') notice('จัดบทที่เหลือแล้ว • จ–ศ 1 ชม. • ส–อา 2 ชม.');
+    }
+    let first=true;
+    try{first=!localStorage.getItem(marker)}catch{}
+    const btn=document.createElement('button');
+    btn.className='btn'; btn.textContent='จัดบทที่เหลือจากวันนี้';
+    btn.onclick=()=>{if(confirm('จัดใหม่ จ–ศ 1 ชม. ส–อา 2 ชม. โดยยกเลิกล็อกวันและเวลาที่กำหนดเอง?')) rebuild()};
+    $('export').before(btn);
+    const custom=Object.values(state.locks||{}).some(Boolean)||Object.keys(state.limits||{}).length;
+    if(legacy || (first && !custom)) rebuild();
+    else if(first) notice('มีวันล็อกหรือเวลาพิเศษ กดจัดบทที่เหลือจากวันนี้เพื่อเปลี่ยนแผน');
+    const input=$('file'), restore=input.onchange;
+    input.onchange=async function(e){
+      const before=state;
+      await restore.call(this,e);
+      if(state!==before) rebuild();
+    };
+  }
+  return html.replace('</body>',()=>'<script>('+installStudyPlan.toString()+')();<\/script></body>');
+}
+
 function openFolder(f){
   if (f.type === 'url'){
     if (!/^https?:\/\//i.test(f.content)){
@@ -351,7 +408,7 @@ function openFolder(f){
     }
     window.open(f.content, '_blank', 'noopener');
   } else {  /* โฟลเดอร์ HTML รุ่นทดสอบที่สร้างไว้ก่อนหน้า */
-    const url = URL.createObjectURL(new Blob([f.content], { type: 'text/html;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([learningDocument(f.content)], { type: 'text/html;charset=utf-8' }));
     window.open(url, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
