@@ -350,13 +350,9 @@ function learningDocument(html){
       !html.includes("key='ai-learning-studio-v1'") || !/(let|const) courses=\[/.test(html)) return html;
   function installStudyPlan(){
     const legacy=typeof snapshot!=='function';
-    const marker=key+'-schedule-20261214';
+    const marker=key+'-pending-only-v2';
     function rebuild(){
       const next={};
-      for(const [date,items] of Object.entries(plan)){
-        const completed=items.filter(x=>state.done[x.id]);
-        if(completed.length) next[date]=completed;
-      }
       const d=dateObj(today);
       for(const c of courses){
         if(state.done[c.id]) continue;
@@ -373,7 +369,7 @@ function learningDocument(html){
           if(free<=0 || left>0) d.setDate(d.getDate()+1);
         }
       }
-      if(typeof snapshot==='function') snapshot();
+      if(!legacy) undoStack.length=0;
       state.locks={}; state.limits={};
       if(legacy){for(const date of Object.keys(plan)) delete plan[date]; Object.assign(plan,next)}
       else {plan=next; state.plan=plan;}
@@ -387,9 +383,11 @@ function learningDocument(html){
     btn.className='btn'; btn.textContent='จัดบทที่เหลือจากวันนี้';
     btn.onclick=()=>{if(confirm('จัดใหม่ จ–ศ 1 ชม. ส–อา 2 ชม. โดยยกเลิกล็อกวันและเวลาที่กำหนดเอง?')) rebuild()};
     $('export').before(btn);
-    const custom=Object.values(state.locks||{}).some(Boolean)||Object.keys(state.limits||{}).length;
-    if(legacy || (first && !custom)) rebuild();
-    else if(first) notice('มีวันล็อกหรือเวลาพิเศษ กดจัดบทที่เหลือจากวันนี้เพื่อเปลี่ยนแผน');
+    toggle=function(id,checked){
+      state.done[id]=checked;
+      rebuild();
+    };
+    if(legacy || first || Object.values(plan).flat().some(x=>state.done[x.id])) rebuild();
     const input=$('file'), restore=input.onchange;
     input.onchange=async function(e){
       const before=state;
