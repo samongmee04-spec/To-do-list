@@ -101,6 +101,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
 .charhit{position:absolute;left:-45%;right:-45%;top:-8%;bottom:0;pointer-events:auto;touch-action:none;
   cursor:grab;z-index:6;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
 .charhit:active{cursor:grabbing}
+/* ตัวเล็กเดินตามหลัง: ขนาดเล็กกว่าตัวหลัก, อยู่ด้านหลัง (z ต่ำกว่า) */
+.miniChar{position:absolute;left:0;bottom:0;width:5.5%;height:13.4%;display:none;pointer-events:auto;cursor:pointer;
+  transform-origin:center bottom;will-change:transform;z-index:2;-webkit-tap-highlight-color:transparent;user-select:none}
+.miniChar svg{width:100%;height:100%;overflow:visible}
 .charbubble{position:absolute;left:0;top:0;z-index:7;padding:5px 11px;border-radius:13px;background:#fff;color:#243049;
   font:700 12.5px/1.2 'Noto Sans Thai','Nunito',sans-serif;white-space:nowrap;opacity:0;pointer-events:none;
   transition:opacity .2s;box-shadow:0 4px 12px rgba(10,22,46,.28);will-change:transform}
@@ -1213,6 +1217,15 @@ body.note-open{overflow:hidden;}
           <div id="charFb"></div>
           <div class="charhit" id="charHit"></div>
         </div>
+        <div class="miniChar" id="miniChar" title="ดับเบิลคลิกเพื่อซ่อนวันนี้"><svg viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg">
+          <g id="miniArmL"><line x1="18" y1="58" x2="4" y2="84" stroke="#6a1b9a" stroke-width="10" stroke-linecap="round"/></g>
+          <g id="miniArmR"><line x1="82" y1="58" x2="96" y2="84" stroke="#6a1b9a" stroke-width="10" stroke-linecap="round"/></g>
+          <g id="miniLegL"><line x1="42" y1="74" x2="40" y2="122" stroke="#6a1b9a" stroke-width="11" stroke-linecap="round"/></g>
+          <g id="miniLegR"><line x1="58" y1="74" x2="60" y2="122" stroke="#6a1b9a" stroke-width="11" stroke-linecap="round"/></g>
+          <circle cx="50" cy="40" r="36" fill="#8e24aa"/>
+          <circle cx="38" cy="36" r="5" fill="#fff"/><circle cx="62" cy="36" r="5" fill="#fff"/>
+          <circle cx="39" cy="37" r="2.6" fill="#222"/><circle cx="63" cy="37" r="2.6" fill="#222"/>
+        </svg></div>
         <div class="charbubble" id="charBubble"></div>
         <div class="stgbtns"><button id="btnSky" aria-label="สลับกลางวัน/กลางคืน">🌗</button><button id="btnGame" aria-label="เล่นเกมเก็บของ">🎮</button></div>
       </div>
@@ -2337,6 +2350,37 @@ function walkChar(dt){
     charBubble.style.transform=`translate3d(${(cx+wW*.049-bw/2).toFixed(1)}px,${(topY-bh-4).toFixed(1)}px,0)`;
     if(CH.bubT<=0) charBubble.style.opacity=0;
   }
+  updateMini(wW,wH);
+}
+
+/* ----- ตัวเล็กเดินตามหลัง: จันทร์–ศุกร์ 17:30 ถึงก่อนเที่ยงคืน · ดับเบิลคลิกเพื่อซ่อนจนถึงวันถัดไป ----- */
+const MINI={el:$('#miniChar'), legL:$('#miniLegL'), legR:$('#miniLegR'), armL:$('#miniArmL'), armR:$('#miniArmR'),
+  shown:null, hideDay:''};
+try{ MINI.hideDay=localStorage.getItem('miniHideDay')||''; }catch(e){}
+function dayKey(d){ return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+function miniWantShown(){
+  const d=new Date(), dow=d.getDay(), m=d.getHours()*60+d.getMinutes();
+  return dow>=1 && dow<=5 && m>=17*60+30 && MINI.hideDay!==dayKey(d);
+}
+MINI.el.addEventListener('dblclick',()=>{
+  MINI.hideDay=dayKey(new Date());
+  try{ localStorage.setItem('miniHideDay',MINI.hideDay); }catch(e){}
+});
+/* ใช้จังหวะก้าวเดียวกับตัวหลัก: ขาซ้ายคู่แขนขวา ขาขวาคู่แขนซ้าย */
+function updateMini(wW,wH){
+  const want=miniWantShown();
+  if(want!==MINI.shown){ MINI.el.style.display=want?'block':'none'; MINI.shown=want; }
+  if(!want) return;
+  const xm=CH.x-0.075*CH.dir;                  /* อยู่ข้างหลังตัวหลักตามทิศที่เดิน */
+  const cx=xm*wW;
+  const base=-(1-groundAt(xm))*wH;
+  const s=Math.sin(CH.phase)*CH.go;
+  const lift=(1-Math.cos(CH.phase*2))*0.5*CH.go;
+  MINI.el.style.transform=`translate3d(${cx.toFixed(2)}px,${(base-lift*1.5).toFixed(2)}px,0)`;
+  MINI.legL.setAttribute('transform',`rotate(${(s*22).toFixed(2)} 42 74)`);
+  MINI.legR.setAttribute('transform',`rotate(${(-s*22).toFixed(2)} 58 74)`);
+  MINI.armL.setAttribute('transform',`rotate(${(-s*28).toFixed(2)} 18 58)`);
+  MINI.armR.setAttribute('transform',`rotate(${(s*28).toFixed(2)} 82 58)`);
 }
 
 /* ----- โต้ตอบกับตัวละคร: แตะ = กระโดดทักทาย · แตะค้าง = หยุด (ปล่อย = เดินหนีนิ้ว) · ลาก = ยกตัวลอย ----- */
