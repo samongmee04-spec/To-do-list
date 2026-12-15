@@ -122,6 +122,11 @@ input[type=color]{width:30px;height:30px;border:none;background:none;padding:0;c
     <button class="btn" id="btnImport">นำเข้า</button>
     <input type="file" id="fileIn" accept="application/json,.json" hidden>
   </div>
+  <div class="group">
+    <button class="btn" id="zOut" title="ซูมออก">−</button>
+    <button class="btn" id="zFit" title="รีเซ็ตซูม 100%">100%</button>
+    <button class="btn" id="zIn" title="ซูมเข้า">+</button>
+  </div>
   <span id="status">บันทึกอัตโนมัติ</span>
 </header>
 
@@ -755,6 +760,19 @@ async function initRemote(){
     } else renderMapList();
   }catch(err){ /* local browser save still works */ }
 }
+
+/* ---------- zoom buttons (work on any device, no multi-touch needed) ---------- */
+function zoomBy(f){
+  const r=stage.getBoundingClientRect();
+  const cx=r.width/2, cy=r.height/2;
+  const ns=clamp(view.s*f,0.3,2.5);
+  view.x=cx-(cx-view.x)*(ns/view.s);
+  view.y=cy-(cy-view.y)*(ns/view.s);
+  view.s=ns; applyView(); save();
+}
+$('zIn').addEventListener('click',()=>zoomBy(1.25));
+$('zOut').addEventListener('click',()=>zoomBy(0.8));
+$('zFit').addEventListener('click',()=>{ const r=stage.getBoundingClientRect(); const cx=r.width/2, cy=r.height/2; view.x=cx-(cx-view.x)*(1/view.s); view.y=cy-(cy-view.y)*(1/view.s); view.s=1; applyView(); save(); });
 
 /* ---------- start ---------- */
 initStore();
