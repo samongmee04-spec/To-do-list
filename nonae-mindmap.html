@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoNae · Mind Map App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Kanit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ivory:#FAF8F4;--fog:#E8E5E1;--gold:#D6B57A;--brown:#5B4636;--taupe:#C8B8A7;--mint:#DDEAD9;--muted:#8a7a6a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:Kanit,Fredoka,system-ui,sans-serif;color:var(--brown);background:var(--fog);display:flex;flex-direction:column}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:8px 14px;background:var(--ivory);border-bottom:1px solid var(--taupe);position:relative;z-index:10}
+.brand{display:flex;align-items:center;gap:8px;margin-right:4px}
+.brand svg{width:40px;height:40px;flex:none}
+.brand .word{font-family:Fredoka,sans-serif;font-weight:700;font-size:24px;line-height:1;color:var(--brown)}
+.brand .sub{font-size:11px;color:var(--muted);letter-spacing:.3px;margin-top:3px}
+.group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sep{width:1px;height:28px;background:var(--taupe)}
+.btn{font:inherit;font-size:14px;color:var(--brown);background:#fff;border:1px solid var(--taupe);border-radius:12px;padding:6px 12px;cursor:pointer;transition:background .15s,transform .1s}
+.btn:hover{background:var(--mint)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:default;background:#fff;transform:none}
+.btn.primary{background:var(--brown);color:var(--ivory);border-color:var(--brown)}
+.btn.primary:hover{background:#4a3929}
+input[type=text]{font:inherit;font-size:14px;color:var(--brown);background:#fff;border:1px solid var(--taupe);border-radius:10px;padding:6px 10px;width:170px}
+input[type=color]{width:30px;height:30px;border:none;background:none;padding:0;cursor:pointer}
+.swatch{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--taupe);cursor:pointer;padding:0;transition:transform .12s}
+.swatch:hover{transform:scale(1.12)}
+#status{font-size:12px;color:var(--muted);margin-left:auto}
+
+.mdrop{position:relative}
+.mbtn{display:flex;align-items:center;gap:10px;min-width:170px;justify-content:space-between}
+.caret{font-size:12px;opacity:.7}
+.mpanel{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:270px;max-height:360px;overflow:auto;background:#fff;border:1px solid var(--taupe);border-radius:14px;box-shadow:0 12px 28px rgba(91,70,54,.16);padding:6px;z-index:30}
+.mdrop.open .mpanel{display:block}
+.mrow{display:flex;align-items:center;gap:4px;border-radius:10px;padding:2px 4px 2px 10px}
+.mrow:hover{background:var(--mint)}
+.mrow.cur{background:var(--brown);color:var(--ivory)}
+.mname{flex:1;cursor:pointer;padding:7px 0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mdel{font:inherit;font-size:12px;border:none;background:none;cursor:pointer;min-width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:inherit;opacity:.7;padding:0 6px}
+.mdel:hover{opacity:1;background:#F3CDBB;color:var(--brown)}
+.mrow.cur .mdel:hover{background:#7a3b2e;color:#fff}
+.mdel.arm{opacity:1;width:auto;padding:0 10px;background:#F3CDBB;color:#7a3b2e}
+.mrow.cur .mdel.arm{background:#F3CDBB;color:#7a3b2e}
+
+#stage{position:relative;flex:1;overflow:hidden;background-color:#EDEDED;background-image:radial-gradient(circle,#C9C9C9 1.2px,transparent 1.4px);background-size:24px 24px;touch-action:none;cursor:default}
+#stage.panning{cursor:grabbing}
+#world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+#edges{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+#edges .vis{fill:none;stroke:var(--taupe);stroke-width:2.5;stroke-linecap:round}
+#edges .vis.sel{stroke:var(--gold);stroke-width:3.5}
+#edges .temp{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-dasharray:6 5}
+#edges .hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+#nodes{position:absolute;left:0;top:0}
+.node{position:absolute;width:max-content;min-width:64px;max-width:320px;min-height:56px;border-radius:18px;padding:12px 14px;background:#fff;color:var(--brown);border:2px solid transparent;box-shadow:0 2px 0 rgba(91,70,54,.12),0 8px 18px rgba(91,70,54,.10);font-size:15px;line-height:1.5;cursor:grab;user-select:none;transition:box-shadow .15s}
+.node:hover{box-shadow:0 2px 0 rgba(91,70,54,.14),0 10px 22px rgba(91,70,54,.14)}
+.node.sel{border-color:var(--gold)}
+.node.dark{color:var(--ivory)}
+.node.drop{outline:3px dashed var(--gold);outline-offset:4px}
+.node.editing{cursor:text;user-select:text}
+.txt{white-space:pre-wrap;word-break:break-word;outline:none;min-height:1.5em}
+.txt:empty::before{content:'พิมพ์ข้อความ…';opacity:.4}
+.handle{position:absolute;right:-9px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--gold);border:2px solid #fff;cursor:crosshair;opacity:0;transition:opacity .15s,transform .15s}
+.node:hover .handle,.node.sel .handle{opacity:1}
+.handle:hover{transform:scale(1.2)}
+.node.editing .handle{display:none}
+.rz{position:absolute;right:2px;bottom:2px;width:14px;height:14px;cursor:nwse-resize;opacity:0;transition:opacity .15s}
+.rz::before{content:'';position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);border-radius:0 0 3px 0}
+.node:hover .rz,.node.sel .rz{opacity:1}
+.node.editing .rz{display:none}
+.nico{position:absolute;left:50%;top:-34px;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;background:#fff;border:1.5px solid var(--gold);box-shadow:0 2px 6px rgba(91,70,54,.15);display:none;align-items:center;justify-content:center;color:var(--brown);pointer-events:none}
+.ipick{position:absolute;left:50%;bottom:calc(100% + 40px);transform:translateX(-50%);display:none;flex-wrap:wrap;justify-content:center;width:272px;gap:4px;background:#fff;border:1px solid var(--taupe);border-radius:18px;padding:6px;box-shadow:0 8px 20px rgba(91,70,54,.14);z-index:2}
+.node.sel .ipick{display:flex}
+.node.editing .ipick{display:none}
+.ipick button{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:none;background:none;border-radius:50%;cursor:pointer;color:var(--brown);padding:0}
+.ipick button:hover{background:var(--mint)}
+.ipick button.on{background:var(--gold);color:#fff}
+.hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(250,248,244,.94);border:1px solid var(--taupe);border-radius:999px;padding:6px 12px;pointer-events:none}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--brown);color:var(--ivory);padding:8px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="4" y="4" width="92" height="92" rx="24" fill="#FAF8F4" stroke="#E4DCD0" stroke-width="2"/>
+      <rect x="14" y="18" width="34" height="15" rx="7.5" fill="#F3CDBB" stroke="#D6B57A" stroke-width="1.6"/>
+      <rect x="52" y="18" width="34" height="15" rx="7.5" fill="#DDEAD9" stroke="#D6B57A" stroke-width="1.6"/>
+      <path d="M31 33 C31 42 40 42 42 47 M69 33 C69 42 60 42 58 47" fill="none" stroke="#D6B57A" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M36 60 C29 60 27 52 34 50 C34 42 46 39 49 45 C52 39 65 42 64 50 C72 50 72 60 64 60 Z" fill="#FAF8F4" stroke="#D6B57A" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="50" cy="51" r="3.6" fill="none" stroke="#D6B57A" stroke-width="2"/>
+      <path d="M47.5 56.5 h5" stroke="#D6B57A" stroke-width="2" stroke-linecap="round"/>
+      <path d="M50 60 V74" stroke="#D6B57A" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="34" y="74" width="32" height="12" rx="6" fill="#DCD5E6" stroke="#D6B57A" stroke-width="1.6"/>
+    </svg>
+    <div><div class="word">NoNae</div><div class="sub">Mind Map App</div></div>
+  </div>
+  <div class="group">
+    <div class="mdrop" id="mdrop">
+      <button class="btn mbtn" id="mtoggle"><span id="mlabel">แผนที่</span><span class="caret">▾</span></button>
+      <div class="mpanel" id="mpanel"></div>
+    </div>
+    <button class="btn" id="btnNew">+ แผนที่</button>
+    <input type="text" id="mapName" placeholder="ชื่อแผนที่">
+  </div>
+  <span class="sep"></span>
+  <div class="group">
+    <button class="btn primary" id="btnAdd">+ โหนด</button>
+    <button class="btn" id="btnDel" disabled>ลบ</button>
+  </div>
+  <span class="sep"></span>
+  <div class="group" id="swatches"></div>
+  <input type="color" id="custom" title="สีกำหนดเอง" value="#ffffff">
+  <span class="sep"></span>
+  <div class="group">
+    <button class="btn" id="btnPng">PNG</button>
+    <button class="btn" id="btnJpg">JPG</button>
+    <button class="btn" id="btnExport">สำรอง .json</button>
+    <button class="btn" id="btnImport">นำเข้า</button>
+    <input type="file" id="fileIn" accept="application/json,.json" hidden>
+  </div>
+  <span id="status">บันทึกอัตโนมัติ</span>
+</header>
+
+<main id="stage">
+  <div id="world"><svg id="edges"></svg><div id="nodes"></div></div>
+  <div class="hint">ดับเบิลคลิก = แก้ข้อความ · ลากจุดทองไปโหนดอื่นเพื่อเชื่อม · Tab = สร้างโหนดลูก · Delete = ลบ · Ctrl+เลื่อนเมาส์ = ซูม</div>
+  <div class="toast" id="toast"></div>
+</main>
+
+<script>
+(()=>{
+const KEY='nonae-mindmap-v1';
+const NODE_W=180, LH=22, TPAD=12, FONT='500 15px Kanit, Fredoka, sans-serif';
+const PALETTE=[['#FFFFFF','ขาว'],['#DDEAD9','มิ้นต์'],['#EFD9A7','ทองอ่อน'],['#F3CDBB','พีช'],['#DCD5E6','ลาเวนเดอร์'],['#E8E5E1','หมอก'],['#C8B8A7','ทอป'],['#5B4636','น้ำตาลเข้ม']];
+const DEFAULT_ROOT='#5B4636', DEFAULT_CHILD='#DDEAD9';
+
+/* line icon set: one consistent stroke style, drawn with currentColor */
+const ICON_PATHS={
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14c.9 1.2 2 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><path d="M9.5 10h.01M14.5 10h.01" stroke-width="2.8"/>',
+  sad:'<circle cx="12" cy="12" r="9"/><path d="M8.5 16.2c.9-1.2 2-1.8 3.5-1.8s2.6.6 3.5 1.8"/><path d="M9.5 10h.01M14.5 10h.01" stroke-width="2.8"/>',
+  angry:'<circle cx="12" cy="12" r="9"/><path d="M8 9.5l2.5 1M16 9.5l-2.5 1M8.5 16h7"/>',
+  idea:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  alert:'<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.6h.01" stroke-width="2.4"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>',
+  question:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.4"/><path d="M12 16.8h.01" stroke-width="2.6"/>',
+  right:'<path d="M4 12h15M13 6l6 6-6 6"/>',
+  left:'<path d="M20 12H5M11 6l-6 6 6 6"/>',
+  up:'<path d="M12 20V5M6 11l6-6 6 6"/>',
+  down:'<path d="M12 4v15M6 13l6 6 6-6"/>',
+  star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>',
+  heart:'<path d="M12 20s-7.5-4.5-7.5-10.2A4.1 4.1 0 0 1 12 7.4a4.1 4.1 0 0 1 7.5 2.4C19.5 15.5 12 20 12 20z"/>',
+  flag:'<path d="M5 21V4M5 4.5h12.5l-2.2 4 2.2 4H5"/>',
+  pin:'<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'
+};
+const ICON_KEYS=Object.keys(ICON_PATHS);
+const iconSvg=(k,size,color)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color||'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[k]}</svg>`;
+const NONE_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+const TRASH_SVG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+const ICON_HTML='<button data-ic="" title="ไม่มีไอคอน">'+NONE_SVG+'</button>'+ICON_KEYS.map(k=>`<button data-ic="${k}" title="${k}">${iconSvg(k,16)}</button>`).join('');
+
+const $=id=>document.getElementById(id);
+const stage=$('stage'), world=$('world'), svg=$('edges'), nodeLayer=$('nodes'), statusEl=$('status'), toastEl=$('toast');
+const nodeEls=new Map();
+let store, map, view={x:0,y:0,s:1}, selNode=null, selEdge=null, mode=null, drag=null, tempPath=null;
+let dbCol=null, dlNs=null, writeQueue=Promise.resolve();
+let lastTap={id:null,t:0};
+const pts=new Map(); let pinch=null;
+function startPinch(){
+  const [a,b]=[...pts.values()];
+  const r=stage.getBoundingClientRect();
+  return {dist:Math.hypot(a.x-b.x,a.y-b.y)||1, s:view.s, x:view.x, y:view.y, mx:(a.x+b.x)/2-r.left, my:(a.y+b.y)/2-r.top};
+}
+
+const uid=()=>Math.random().toString(36).slice(2,10);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const safeName=(n,ext)=>((n||'mindmap').replace(/[\\/:*?"<>|]+/g,'_').trim()||'mindmap')+'.'+ext;
+
+function createMap(name){
+  return {id:uid(),name,nodes:[{id:uid(),x:-90,y:-28,text:'ไอเดียหลัก',color:DEFAULT_ROOT}],edges:[],view:null,updatedAt:Date.now()};
+}
+function initStore(){
+  let s=null;
+  try{ const p=JSON.parse(localStorage.getItem(KEY)); if(p&&p.maps&&Object.keys(p.maps).length) s=p; }catch(e){}
+  if(!s){ const m=createMap('ไอเดียแรกของฉัน'); s={current:m.id,maps:{[m.id]:m}}; }
+  store=s;
+  if(!store.maps[store.current]) store.current=Object.keys(store.maps)[0];
+  map=store.maps[store.current];
+}
+function persistLocal(){ try{ localStorage.setItem(KEY,JSON.stringify(store)); }catch(e){} }
+function pushDb(m){
+  if(!dbCol) return;
+  const body=clone(m);
+  writeQueue=writeQueue.then(()=>dbCol.doc(body.id).set(body)).catch(()=>{ statusEl.textContent='บันทึกในเครื่องนี้เท่านั้น'; });
+}
+function removeDb(id){
+  if(!dbCol) return;
+  writeQueue=writeQueue.then(()=>dbCol.doc(id).delete()).catch(()=>{});
+}
+function save(){
+  map.updatedAt=Date.now(); map.view={...view};
+  store.maps[map.id]=map; store.current=map.id;
+  persistLocal(); pushDb(map);
+  statusEl.textContent='บันทึกแล้ว ✓';
+  clearTimeout(save.t); save.t=setTimeout(()=>statusEl.textContent='บันทึกอัตโนมัติ',1500);
+}
+function toast(msg){
+  toastEl.textContent=msg; toastEl.classList.add('show');
+  clearTimeout(toast.t); toast.t=setTimeout(()=>toastEl.classList.remove('show'),1800);
+}
+
+function getNode(id){ return map.nodes.find(n=>n.id===id); }
+function isDark(hex){ const v=parseInt(hex.slice(1),16); const r=v>>16&255,g=v>>8&255,b=v&255; return (0.299*r+0.587*g+0.114*b)<150; }
+function toWorld(e){ const r=stage.getBoundingClientRect(); return {x:(e.clientX-r.left-view.x)/view.s, y:(e.clientY-r.top-view.y)/view.s}; }
+function applyView(){
+  world.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`;
+  stage.style.backgroundPosition=`${view.x}px ${view.y}px`;
+  stage.style.backgroundSize=`${24*view.s}px ${24*view.s}px`;
+}
+function rectOf(id){
+  const n=getNode(id), el=nodeEls.get(id);
+  if(!n||!el) return null;
+  return {x:n.x,y:n.y,w:el.offsetWidth||NODE_W,h:el.offsetHeight||56};
+}
+function edgeGeom(a,b){
+  const right=(b.x+b.w/2)>=(a.x+a.w/2);
+  const sx=right?a.x+a.w:a.x, sy=a.y+a.h/2;
+  const ex=right?b.x:b.x+b.w, ey=b.y+b.h/2;
+  const k=Math.max(60,Math.abs(ex-sx)*0.5)*(right?1:-1);
+  return `M${sx} ${sy} C${sx+k} ${sy} ${ex-k} ${ey} ${ex} ${ey}`;
+}
+function svgEl(tag,attrs){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const k in attrs) el.setAttribute(k,attrs[k]);
+  return el;
+}
+function renderEdges(){
+  svg.textContent='';
+  for(const e of map.edges){
+    const a=rectOf(e.from), b=rectOf(e.to);
+    if(!a||!b) continue;
+    const d=edgeGeom(a,b);
+    svg.appendChild(svgEl('path',{d,class:'vis'+(selEdge===e.id?' sel':'')}));
+    svg.appendChild(svgEl('path',{d,class:'hit','data-edge':e.id}));
+  }
+}
+
+function updateEl(n){
+  let el=nodeEls.get(n.id);
+  if(!el){
+    el=document.createElement('div');
+    el.className='node'; el.dataset.id=n.id;
+    el.innerHTML='<div class="nico"></div><div class="ipick">'+ICON_HTML+'</div><div class="txt"></div><span class="handle" title="ลากไปยังโหนดอื่นเพื่อเชื่อม"></span><span class="rz" title="ลากเพื่อปรับขนาด · ดับเบิลคลิกเพื่อให้พอดีกับข้อความ"></span>';
+    const t=el.querySelector('.txt');
+    t.addEventListener('blur',()=>endEdit(el));
+    t.addEventListener('keydown',onEditKey);
+    t.addEventListener('input',renderEdges);
+    t.addEventListener('paste',e=>{ e.preventDefault(); document.execCommand('insertText',false,e.clipboardData.getData('text/plain')); });
+    el.addEventListener('dblclick',()=>startEdit(n.id));
+    nodeLayer.appendChild(el); nodeEls.set(n.id,el);
+  }
+  el.style.left=n.x+'px'; el.style.top=n.y+'px'; el.style.background=n.color;
+  el.style.width=n.w?n.w+'px':'';
+  el.classList.toggle('dark',isDark(n.color));
+  el.classList.toggle('sel',n.id===selNode);
+  if(!el.classList.contains('editing')) el.querySelector('.txt').textContent=n.text;
+  const ic=el.querySelector('.nico');
+  ic.innerHTML=n.icon?iconSvg(n.icon,18):'';
+  ic.style.display=n.icon?'flex':'none';
+  el.querySelectorAll('.ipick button').forEach(b=>b.classList.toggle('on',(b.dataset.ic||'')===(n.icon||'')));
+  return el;
+}
+function refreshSel(){
+  nodeEls.forEach((el,id)=>el.classList.toggle('sel',id===selNode));
+  renderEdges();
+  updateToolbar();
+}
+function selectNode(id){ selNode=id; selEdge=null; refreshSel(); }
+function selectEdge(id){ selEdge=id; selNode=null; refreshSel(); }
+function clearSelection(){ selNode=null; selEdge=null; refreshSel(); }
+function updateToolbar(){ $('btnDel').disabled=!(selNode||selEdge); }
+
+function startEdit(id){
+  const el=nodeEls.get(id); if(!el) return;
+  selectNode(id);
+  el.classList.add('editing');
+  const t=el.querySelector('.txt');
+  t.contentEditable='true'; t.focus();
+  const r=document.createRange(); r.selectNodeContents(t);
+  const s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function endEdit(el){
+  if(!el.classList.contains('editing')) return;
+  const n=getNode(el.dataset.id);
+  const t=el.querySelector('.txt');
+  if(n) n.text=t.innerText.replace(/\n+$/,'');
+  t.contentEditable='false';
+  el.classList.remove('editing');
+  if(n) updateEl(n);
+  renderEdges(); save();
+}
+function onEditKey(e){
+  if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); e.target.blur(); }
+  else if(e.key==='Escape'){ e.preventDefault(); e.target.blur(); }
+  else if(e.key==='Tab'){
+    e.preventDefault();
+    const id=e.target.parentElement.dataset.id;
+    e.target.blur();
+    selectNode(id); addChild();
+  }
+}
+
+function addNode(x,y,text,color){
+  const n={id:uid(),x,y,text,color};
+  map.nodes.push(n); updateEl(n);
+  return n;
+}
+function addAtCenter(){
+  const r=stage.getBoundingClientRect();
+  const p={x:(r.width/2-view.x)/view.s, y:(r.height/2-view.y)/view.s};
+  const n=addNode(p.x-90,p.y-28,'',DEFAULT_ROOT);
+  selectNode(n.id); startEdit(n.id); save();
+}
+function addChild(){
+  const p=getNode(selNode); if(!p) return;
+  const k=map.edges.filter(e=>e.from===p.id).length;
+  const n=addNode(p.x+230,p.y+k*84,'',DEFAULT_CHILD);
+  map.edges.push({id:uid(),from:p.id,to:n.id});
+  selectNode(n.id); startEdit(n.id); save();
+}
+function deleteSelected(){
+  if(selNode){
+    const id=selNode;
+    map.nodes=map.nodes.filter(n=>n.id!==id);
+    map.edges=map.edges.filter(e=>e.from!==id&&e.to!==id);
+    nodeEls.get(id)?.remove(); nodeEls.delete(id);
+    selNode=null;
+  } else if(selEdge){
+    const id=selEdge;
+    map.edges=map.edges.filter(e=>e.id!==id);
+    selEdge=null;
+  } else return;
+  refreshSel(); save();
+}
+function applyColor(hex){
+  if(!selNode){ toast('เลือกโหนดก่อนเปลี่ยนสี'); return; }
+  const n=getNode(selNode); if(!n) return;
+  n.color=hex; updateEl(n); save();
+}
+
+/* ---------- pointer: drag nodes, resize, connect, pan, select edges, icon picker ---------- */
+stage.addEventListener('pointerdown',e=>{
+  if(e.button!==0) return;
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2){
+    if(document.activeElement&&document.activeElement.isContentEditable) document.activeElement.blur();
+    if(mode==='drag'&&drag.moved) save();
+    if(tempPath){ tempPath.remove(); tempPath=null; }
+    mode='pinch'; drag=null; pinch=startPinch();
+    stage.classList.remove('panning');
+    try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+    return;
+  }
+  if(pts.size>2) return;
+  const handle=e.target.closest('.handle');
+  const nodeEl=e.target.closest('.node');
+  const edgeEl=e.target.closest('[data-edge]');
+  if(nodeEl&&nodeEl.classList.contains('editing')) return;
+  if(document.activeElement&&document.activeElement.isContentEditable) document.activeElement.blur();
+
+  const ib=e.target.closest('.ipick button');
+  if(ib){
+    e.preventDefault();
+    const n=getNode(ib.closest('.node').dataset.id);
+    if(n){ n.icon=ib.dataset.ic||undefined; updateEl(n); save(); }
+    return;
+  }
+  const rz=e.target.closest('.rz');
+  if(rz){
+    e.preventDefault();
+    const id=rz.parentElement.dataset.id;
+    if(e.detail===2){
+      const rn=getNode(id);
+      if(rn){ delete rn.w; updateEl(rn); renderEdges(); save(); toast('พอดีกับข้อความแล้ว'); }
+      return;
+    }
+    selectNode(id);
+    mode='resize'; drag={id,sx:toWorld(e).x,sw:nodeEls.get(id).offsetWidth,moved:false};
+    stage.setPointerCapture(e.pointerId);
+    return;
+  }
+  if(handle){
+    e.preventDefault();
+    const id=handle.parentElement.dataset.id;
+    selectNode(id);
+    tempPath=svgEl('path',{class:'temp',d:''});
+    svg.appendChild(tempPath);
+    mode='connect'; drag={src:id,over:null};
+    stage.setPointerCapture(e.pointerId);
+    return;
+  }
+  if(nodeEl){
+    e.preventDefault();
+    const id=nodeEl.dataset.id, n=getNode(id);
+    const now=Date.now();
+    const isDbl=lastTap.id===id&&now-lastTap.t<400;
+    lastTap={id,t:now};
+    if(isDbl){ lastTap={id:null,t:0}; startEdit(id); return; }
+    selectNode(id);
+    const p=toWorld(e);
+    mode='drag'; drag={id,sx:p.x,sy:p.y,nx:n.x,ny:n.y,moved:false};
+    stage.setPointerCapture(e.pointerId);
+    return;
+  }
+  if(edgeEl){ selectEdge(edgeEl.dataset.edge); return; }
+  clearSelection();
+  mode='pan'; drag={cx:e.clientX,cy:e.clientY,px:view.x,py:view.y};
+  stage.setPointerCapture(e.pointerId);
+  stage.classList.add('panning');
+});
+
+stage.addEventListener('pointermove',e=>{
+  if(pts.has(e.pointerId)) pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(!mode) return;
+  if(mode==='pinch'){
+    if(pts.size<2) return;
+    const [a,b]=[...pts.values()];
+    const r=stage.getBoundingClientRect();
+    const dist=Math.hypot(a.x-b.x,a.y-b.y)||1;
+    const mx=(a.x+b.x)/2-r.left, my=(a.y+b.y)/2-r.top;
+    const ns=clamp(pinch.s*dist/pinch.dist,0.3,2.5);
+    view.s=ns;
+    view.x=mx-(pinch.mx-pinch.x)*(ns/pinch.s);
+    view.y=my-(pinch.my-pinch.y)*(ns/pinch.s);
+    applyView();
+    return;
+  }
+  if(mode==='pan'){
+    view.x=drag.px+(e.clientX-drag.cx);
+    view.y=drag.py+(e.clientY-drag.cy);
+    applyView();
+  } else if(mode==='drag'){
+    const n=getNode(drag.id); if(!n) return;
+    const p=toWorld(e);
+    n.x=drag.nx+(p.x-drag.sx); n.y=drag.ny+(p.y-drag.sy);
+    drag.moved=true;
+    updateEl(n); renderEdges();
+  } else if(mode==='resize'){
+    const n=getNode(drag.id); if(!n) return;
+    const p=toWorld(e);
+    n.w=Math.round(clamp(drag.sw+(p.x-drag.sx),64,480));
+    drag.moved=true;
+    updateEl(n); renderEdges();
+  } else if(mode==='connect'){
+    const a=rectOf(drag.src); if(!a) return;
+    const p=toWorld(e);
+    const sx=a.x+a.w, sy=a.y+a.h/2;
+    tempPath.setAttribute('d',`M${sx} ${sy} C${sx+60} ${sy} ${p.x-60} ${p.y} ${p.x} ${p.y}`);
+    const over=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');
+    const tid=over&&over.dataset.id!==drag.src?over.dataset.id:null;
+    if(tid!==drag.over){
+      if(drag.over) nodeEls.get(drag.over)?.classList.remove('drop');
+      if(tid) nodeEls.get(tid)?.classList.add('drop');
+      drag.over=tid;
+    }
+  }
+});
+
+function endPointer(e){
+  pts.delete(e.pointerId);
+  if(mode==='pinch'){
+    if(pts.size<2){ mode=null; pinch=null; save(); }
+    return;
+  }
+  if(!mode) return;
+  if(mode==='drag'||mode==='resize'){
+    if(drag.moved) save();
+  } else if(mode==='connect'){
+    const t=drag.over;
+    if(t){
+      nodeEls.get(t)?.classList.remove('drop');
+      if(!map.edges.some(x=>x.from===drag.src&&x.to===t)){
+        map.edges.push({id:uid(),from:drag.src,to:t});
+        save();
+      }
+    }
+    tempPath?.remove(); tempPath=null;
+    renderEdges();
+  }
+  mode=null; drag=null;
+  stage.classList.remove('panning');
+  try{ stage.releasePointerCapture(e.pointerId); }catch(_){}
+}
+stage.addEventListener('pointerup',endPointer);
+stage.addEventListener('pointercancel',endPointer);
+
+stage.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(e.ctrlKey||e.metaKey){
+    const r=stage.getBoundingClientRect();
+    const mx=e.clientX-r.left, my=e.clientY-r.top;
+    const ns=clamp(view.s*Math.exp(-e.deltaY*0.002),0.3,2.5);
+    view.x=mx-(mx-view.x)*(ns/view.s);
+    view.y=my-(my-view.y)*(ns/view.s);
+    view.s=ns;
+  } else {
+    view.x-=e.deltaX; view.y-=e.deltaY;
+  }
+  applyView();
+},{passive:false});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  const a=document.activeElement;
+  if(a&&(a.isContentEditable||a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')) return;
+  if((e.key==='Delete'||e.key==='Backspace')&&(selNode||selEdge)){ e.preventDefault(); deleteSelected(); }
+  else if(e.key==='Tab'&&selNode){ e.preventDefault(); addChild(); }
+  else if((e.key==='Enter'||e.key==='F2')&&selNode){ e.preventDefault(); startEdit(selNode); }
+  else if(e.key==='Escape') clearSelection();
+});
+
+/* ---------- maps: dropdown list with per-map delete ---------- */
+function sortedMaps(){ return Object.values(store.maps).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)); }
+function renderMapList(){
+  $('mlabel').textContent=map.name||'ไม่มีชื่อ';
+  const panel=$('mpanel'); panel.textContent='';
+  sortedMaps().forEach(m=>{
+    const row=document.createElement('div');
+    row.className='mrow'+(m.id===map.id?' cur':'');
+    const nm=document.createElement('span');
+    nm.className='mname'; nm.textContent=m.name||'ไม่มีชื่อ'; nm.title=nm.textContent;
+    nm.addEventListener('click',()=>switchMap(m.id));
+    const del=document.createElement('button');
+    del.className='mdel'; del.title='ลบแผนที่นี้'; del.innerHTML=TRASH_SVG;
+    del.addEventListener('click',e=>{ e.stopPropagation(); onDelClick(del,m.id); });
+    row.append(nm,del);
+    panel.appendChild(row);
+  });
+}
+function onDelClick(btn,id){
+  if(!btn.classList.contains('arm')){
+    btn.classList.add('arm');
+    btn.textContent='ลบ?';
+    setTimeout(()=>{ if(btn.isConnected){ btn.classList.remove('arm'); btn.innerHTML=TRASH_SVG; } },3000);
+    return;
+  }
+  deleteMap(id);
+}
+function switchMap(id){
+  const m=store.maps[id]; if(!m) return;
+  map=m; store.current=m.id; persistLocal(); loadMap();
+  $('mdrop').classList.remove('open');
+}
+function deleteMap(id){
+  delete store.maps[id]; removeDb(id);
+  if(!Object.keys(store.maps).length){ const m=createMap('Mind map ใหม่'); store.maps[m.id]=m; }
+  if(map.id===id||!store.maps[map.id]) map=sortedMaps()[0];
+  store.current=map.id;
+  loadMap(); persistLocal();
+  toast('ลบแผนที่แล้ว');
+}
+function loadMap(){
+  selNode=null; selEdge=null;
+  nodeLayer.textContent=''; nodeEls.clear();
+  map.nodes.forEach(updateEl);
+  $('mapName').value=map.name||'';
+  renderMapList();
+  if(map.view&&typeof map.view.s==='number') view={...map.view};
+  else { const r=stage.getBoundingClientRect(); view={x:r.width/2,y:r.height/2,s:1}; }
+  applyView(); renderEdges(); updateToolbar();
+}
+
+/* ---------- export ---------- */
+function rr(x,X,Y,w,h,r){
+  x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+w,Y,X+w,Y+h,r); x.arcTo(X+w,Y+h,X,Y+h,r);
+  x.arcTo(X,Y+h,X,Y,r); x.arcTo(X,Y,X+w,Y,r); x.closePath();
+}
+function wrapLines(x,text,maxW){
+  const out=[];
+  for(const para of (text||'').split('\n')){
+    let line='';
+    for(const w of para.split(' ')){
+      const test=line?line+' '+w:w;
+      if(x.measureText(test).width<=maxW){ line=test; continue; }
+      if(line) out.push(line);
+      let chunk='';
+      for(const ch of w){
+        if(chunk&&x.measureText(chunk+ch).width>maxW){ out.push(chunk); chunk=ch; }
+        else chunk+=ch;
+      }
+      line=chunk;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function loadIcon(k){
+  return new Promise(res=>{
+    const im=new Image();
+    im.onload=()=>res(im); im.onerror=()=>res(null);
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(iconSvg(k,24,'#5B4636'));
+  });
+}
+async function loadIcons(){
+  const keys=[...new Set(map.nodes.map(n=>n.icon).filter(Boolean))];
+  const out={};
+  await Promise.all(keys.map(async k=>{ out[k]=await loadIcon(k); }));
+  return out;
+}
+function drawImage(imgs){
+  const c=document.createElement('canvas');
+  const x=c.getContext('2d');
+  x.font=FONT;
+  const PAD=60, S=2;
+  const boxes=map.nodes.map(n=>{
+    const el=nodeEls.get(n.id);
+    const w=el?el.offsetWidth:NODE_W;
+    const lines=wrapLines(x,n.text,w-32);
+    return {n,x:n.x,y:n.y,w,h:Math.max(el?el.offsetHeight:56,lines.length*LH+TPAD*2),lines};
+  });
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  boxes.forEach(b=>{ minX=Math.min(minX,b.x); minY=Math.min(minY,b.y); maxX=Math.max(maxX,b.x+b.w); maxY=Math.max(maxY,b.y+b.h); });
+  const W=maxX-minX+PAD*2, H=maxY-minY+PAD*2;
+  c.width=W*S; c.height=H*S;
+  x.setTransform(S,0,0,S,(PAD-minX)*S,(PAD-minY)*S);
+  x.fillStyle='#EDEDED'; x.fillRect(minX-PAD,minY-PAD,W,H);
+  const byId=new Map(boxes.map(b=>[b.n.id,b]));
+  x.lineCap='round'; x.strokeStyle='#C8B8A7'; x.lineWidth=2.5;
+  for(const e of map.edges){
+    const a=byId.get(e.from), b=byId.get(e.to);
+    if(a&&b) x.stroke(new Path2D(edgeGeom(a,b)));
+  }
+  x.font=FONT; x.textBaseline='middle';
+  for(const b of boxes){
+    x.save();
+    x.shadowColor='rgba(91,70,54,.18)'; x.shadowBlur=12; x.shadowOffsetY=4;
+    rr(x,b.x,b.y,b.w,b.h,18); x.fillStyle=b.n.color; x.fill();
+    x.restore();
+    x.fillStyle=isDark(b.n.color)?'#FAF8F4':'#5B4636';
+    b.lines.forEach((ln,i)=>x.fillText(ln,b.x+16,b.y+TPAD+i*LH+LH/2));
+    if(b.n.icon){
+      const cx=b.x+b.w/2, cy=b.y-19;
+      x.beginPath(); x.arc(cx,cy,15,0,Math.PI*2);
+      x.fillStyle='#FFFFFF'; x.fill();
+      x.lineWidth=1.5; x.strokeStyle='#D6B57A'; x.stroke();
+      const im=imgs[b.n.icon];
+      if(im) x.drawImage(im,cx-9,cy-9,18,18);
+      x.lineWidth=2.5;
+    }
+  }
+  return c;
+}
+async function saveFile(filename,data){
+  if(!dlNs){
+    /* standalone page: normal browser download */
+    const blob=typeof data==='string'?new Blob([data],{type:'application/json'}):data;
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    toast('ดาวน์โหลดไฟล์แล้ว');
+    return;
+  }
+  try{
+    await dlNs.save({filename,data});
+    toast('บันทึกไฟล์แล้ว');
+  }catch(err){
+    toast(err&&err.code==='declined'?'ยกเลิกการบันทึก':'บันทึกไฟล์ไม่สำเร็จ');
+  }
+}
+async function exportImage(kind){
+  if(!map.nodes.length){ toast('ยังไม่มีโหนดให้ส่งออก'); return; }
+  await document.fonts.ready;
+  const imgs=await loadIcons();
+  const c=drawImage(imgs);
+  c.toBlob(blob=>{
+    if(!blob){ toast('ส่งออกไม่สำเร็จ'); return; }
+    saveFile(safeName(map.name,kind),blob);
+  }, kind==='png'?'image/png':'image/jpeg', 0.92);
+}
+function exportJson(){
+  const data=JSON.stringify({app:'NoNae Mind Map',version:1,map},null,2);
+  saveFile(safeName(map.name,'json'),data);
+}
+
+/* ---------- toolbar wiring ---------- */
+const sw=$('swatches');
+PALETTE.forEach(([hex,name])=>{
+  const b=document.createElement('button');
+  b.className='swatch'; b.style.background=hex; b.title=name;
+  b.addEventListener('click',()=>applyColor(hex));
+  sw.appendChild(b);
+});
+$('custom').addEventListener('change',e=>applyColor(e.target.value));
+$('btnAdd').addEventListener('click',addAtCenter);
+$('btnDel').addEventListener('click',deleteSelected);
+$('btnPng').addEventListener('click',()=>exportImage('png'));
+$('btnJpg').addEventListener('click',()=>exportImage('jpg'));
+$('btnExport').addEventListener('click',exportJson);
+$('btnImport').addEventListener('click',()=>$('fileIn').click());
+$('fileIn').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value='';
+  if(!f) return;
+  try{
+    const data=JSON.parse(await f.text());
+    const m=data.map||data;
+    if(!Array.isArray(m.nodes)) throw new Error('bad');
+    const nm={...clone(m),id:uid(),name:(m.name||'นำเข้า')+' (นำเข้า)',edges:Array.isArray(m.edges)?m.edges:[],updatedAt:Date.now()};
+    store.maps[nm.id]=nm; map=nm;
+    loadMap(); save(); toast('นำเข้าแผนที่แล้ว');
+  }catch(err){ toast('ไฟล์ไม่ถูกต้อง'); }
+});
+$('mtoggle').addEventListener('click',()=>$('mdrop').classList.toggle('open'));
+document.addEventListener('click',e=>{ if(!$('mdrop').contains(e.target)) $('mdrop').classList.remove('open'); });
+$('btnNew').addEventListener('click',()=>{
+  const m=createMap('Mind map '+(Object.keys(store.maps).length+1));
+  store.maps[m.id]=m; map=m; loadMap(); save();
+});
+$('mapName').addEventListener('change',e=>{
+  map.name=e.target.value.trim()||'ไม่มีชื่อ';
+  renderMapList(); save();
+});
+
+/* ---------- remote storage (only inside the published artifact) ---------- */
+async function initRemote(){
+  const C=window.claude;
+  if(!C||typeof C.use!=='function') return;
+  try{
+    const [db,user,dl]=await Promise.all([C.use('db'),C.use('user'),C.use('downloads')]);
+    dlNs=dl||null;
+    if(!db||!user) return;
+    const id=await user.id();
+    if(!id) return;
+    dbCol=db.collection('data/users/'+id);
+    const snap=await dbCol.get();
+    if(snap.fromCache) return;
+    const found=new Set();
+    let changed=false;
+    for(const d of snap.docs){
+      if(!d.exists) continue;
+      found.add(d.id);
+      const m=clone(d.data());
+      const local=store.maps[d.id];
+      if(!local||(m.updatedAt||0)>(local.updatedAt||0)){ store.maps[d.id]=m; changed=true; }
+    }
+    for(const k of Object.keys(store.maps)) if(!found.has(k)) pushDb(store.maps[k]);
+    if(changed){
+      map=store.maps[store.current]||sortedMaps()[0];
+      store.current=map.id; persistLocal(); loadMap();
+    } else renderMapList();
+  }catch(err){ /* local browser save still works */ }
+}
+
+/* ---------- start ---------- */
+initStore();
+loadMap();
+document.fonts.ready.then(renderEdges);
+initRemote();
+})();
+</script>
+</body>
+</html>
