@@ -9,7 +9,7 @@
 <style>
 :root{--ivory:#FAF8F4;--fog:#E8E5E1;--gold:#D6B57A;--brown:#5B4636;--taupe:#C8B8A7;--mint:#DDEAD9;--muted:#8a7a6a}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}
 body{font-family:Kanit,Fredoka,system-ui,sans-serif;color:var(--brown);background:var(--fog);display:flex;flex-direction:column}
 header{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:8px 14px;background:var(--ivory);border-bottom:1px solid var(--taupe);position:relative;z-index:10}
 .brand{display:flex;align-items:center;gap:8px;margin-right:4px}
@@ -80,6 +80,21 @@ input[type=color]{width:30px;height:30px;border:none;background:none;padding:0;c
 .hint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(250,248,244,.94);border:1px solid var(--taupe);border-radius:999px;padding:6px 12px;pointer-events:none}
 .toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--brown);color:var(--ivory);padding:8px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1}
+.tgl{display:none}
+@media (max-width:700px){
+  header{padding:6px 10px;gap:6px 8px}
+  .brand{margin-right:auto;gap:6px}
+  .brand svg{width:30px;height:30px}
+  .brand .word{font-size:20px}
+  .brand .sub{display:none}
+  .tgl{display:inline-block;font-size:13px;padding:5px 10px}
+  header:not(.open) > .group:not(.zgrp),
+  header:not(.open) > .sep,
+  header:not(.open) > #status,
+  header:not(.open) > input[type=color]{display:none}
+  .zgrp{position:fixed;right:10px;bottom:56px;z-index:20;background:rgba(250,248,244,.95);border:1px solid var(--taupe);border-radius:16px;padding:4px;box-shadow:0 4px 12px rgba(91,70,54,.15)}
+  .hint{display:none}
+}
 </style>
 </head>
 <body>
@@ -97,6 +112,7 @@ input[type=color]{width:30px;height:30px;border:none;background:none;padding:0;c
       <rect x="34" y="74" width="32" height="12" rx="6" fill="#DCD5E6" stroke="#D6B57A" stroke-width="1.6"/>
     </svg>
     <div><div class="word">NoNae</div><div class="sub">Mind Map App</div></div>
+    <button class="btn tgl" id="hdrTgl">เครื่องมือ ▾</button>
   </div>
   <div class="group">
     <div class="mdrop" id="mdrop">
@@ -122,7 +138,7 @@ input[type=color]{width:30px;height:30px;border:none;background:none;padding:0;c
     <button class="btn" id="btnImport">นำเข้า</button>
     <input type="file" id="fileIn" accept="application/json,.json" hidden>
   </div>
-  <div class="group">
+  <div class="group zgrp">
     <button class="btn" id="zOut" title="ซูมออก">−</button>
     <button class="btn" id="zFit" title="รีเซ็ตซูม 100%">100%</button>
     <button class="btn" id="zIn" title="ซูมเข้า">+</button>
@@ -760,6 +776,9 @@ async function initRemote(){
     } else renderMapList();
   }catch(err){ /* local browser save still works */ }
 }
+
+/* ---------- mobile toolbar toggle ---------- */
+$('hdrTgl').addEventListener('click',()=>{ const h=document.querySelector('header'); h.classList.toggle('open'); $('hdrTgl').textContent=h.classList.contains('open')?'ปิด ▴':'เครื่องมือ ▾'; });
 
 /* ---------- zoom buttons (work on any device, no multi-touch needed) ---------- */
 function zoomBy(f){
