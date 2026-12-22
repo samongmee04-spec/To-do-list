@@ -240,11 +240,13 @@ function pocketSlot(text){
 function splitDeduct(seg){
   const s = moneyNormalize(seg);
   const m = /หัก/.exec(s);
-  if(!m) return {head:s, ded:null};
+  if(!m) return {head:s, ded:null, cut:false};
   const head = s.slice(0, m.index), tail = s.slice(m.index + m[0].length);
   const src = srcIn(tail), money = findMoney(tail);
-  if(!src || !money || !(money.n>0)) return {head:s, ded:null};
-  return {head, ded:{src:src.k, n:money.n}};
+  if(!src || !money || !(money.n>0)) return {head:s, ded:null, cut:false};
+  // BBL เป็นหนี้ ไม่หักอัตโนมัติ (กรอกเอง) → ตัดส่วน "หัก BBL …" ทิ้ง บันทึกเฉพาะรายจ่าย
+  if(src.k === 'BBL') return {head, ded:null, cut:true};
+  return {head, ded:{src:src.k, n:money.n}, cut:false};
 }
 /* คืนค่ารายจ่าย ถ้าประโยคนี้เป็นเรื่องเงิน ไม่งั้นคืน null */
 function pocketParse(seg){
@@ -292,8 +294,8 @@ function pocketAdd(e, sign){
 /* ===================== Pocket: รายรับรายเดือน ===================== */
 /* Pocket เก็บรายรับเป็นยอดของเดือน: m[YYYY-MM].inc[แหล่งเงิน] */
 const INCOME_RE = /(?:รายรับ|รายได้|ได้เงิน|ได้รับ|รับเงิน|รับโอน|^\s*รับ|เงินเข้า|โอนเข้า|เข้าบัญชี|เติมเงิน|เงินเดือน|ค่าจ้าง|โบนัส|ขายได้|เงินคืน|คืนเงิน|income)/i;
-/* พูดชื่อธนาคารที่ใช้รับเงิน (ไม่ใช่ BBL ซึ่งเป็นหนี้) + จำนวนเงิน และไม่มีคำว่าจ่าย → นับเป็นรายรับ */
-const INC_BANK_RE = /k\s*-?\s*bank|เค\s*แบงก์|กสิกร|scb|เอส\s*ซี\s*บี|ไทยพาณิชย์|ktb|เค\s*ที\s*บี|กรุงไทย/i;
+/* พูดชื่อธนาคารที่ใช้รับเงิน + จำนวนเงิน และไม่มีคำว่าจ่าย → นับเป็นรายรับ (BBL พูดถึงเมื่อไรก็นับเป็นรายรับเสมอ ไม่หักอัตโนมัติ) */
+const INC_BANK_RE = /k\s*-?\s*bank|เค\s*แบงก์|กสิกร|scb|เอส\s*ซี\s*บี|ไทยพาณิชย์|ktb|เค\s*ที\s*บี|กรุงไทย|bbl|บี\s*บี\s*แอล|กรุงเทพ/i;
 const SPEND_RE = /จ่าย|ซื้อ|ค่า|โอนให้|โอนไป|ถอน/;
 const INC_SRC = [
   ['K Bank', /k\s*-?\s*bank|เค\s*แบงก์|กสิกร/i],
@@ -518,11 +520,12 @@ function saveSpoken(text){
   for(const seg of segs){
     /* รายจ่ายที่บอกบัญชีที่หัก เช่น "ค่าน้ำมัน 2000 บาท หัก BBL 2000 บาท" → เพิ่มรายจ่าย + หักยอดบัญชีนั้นเท่าที่พูดหลังคำว่า "หัก" */
     const dd = splitDeduct(seg);
-    const dexp = dd.ded ? pocketParse(dd.head) : null;
+    const dexp = (dd.ded || dd.cut) ? pocketParse(dd.head) : null;
     if(dexp){
       dexp.date = date;
       ops.push({kind:'money', label:'💸 รายจ่าย', text:dexp.label + '  ' + dexp.n.toLocaleString('en-US') + ' ฿', id:newId(),
         run:()=>pocketAdd(dexp, 1), undo:()=>pocketAdd(dexp, -1)});
+      if(!dd.ded) continue;
       const dOp = {src: dd.ded.src, n: dd.ded.n, month};
       let prevD = null;
       ops.push({kind:'money', label:'🏦 หักเงิน', text:dOp.src + '  −' + dOp.n.toLocaleString('en-US') + ' ฿', id:newId(),
