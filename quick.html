@@ -74,7 +74,7 @@
     <button class="q-btn" id="qUndo" style="display:none;">↩ ยกเลิกที่เพิ่งบันทึก</button>
     <button class="q-btn" id="qRetry" style="display:none;">ลองบันทึกอีกครั้ง</button>
   </div>
-  <div class="q-hint">รายจ่าย: “BTS เช้า 47 บาท” · “อาหารเช้า 20 บาท”<br>รายรับ: “K Bank 10000 บาท” → ยึดยอดนี้เป็นรายรับ K Bank ของรอบนี้<br>หัวข้อ: พูดชื่อโปรเจกต์หรือสมุดโน๊ตนำหน้า เช่น “ทริปเชียงใหม่ จองที่พัก”<br>พูดชื่อลิสต์นำหน้าได้ เช่น “ด่วน ทำป้าย ต่อไป งานที่รอ ส่งรายงาน”<br>ถ้าไม่พูดชื่อลิสต์ จะเข้าช่อง “จดด่วน (รอแยก)” ให้มาย้ายทีหลังในแอป</div>
+  <div class="q-hint">รายจ่าย: “BTS เช้า 47 บาท” · “อาหารเช้า 20 บาท”<br>หักบัญชี: “ค่าน้ำมัน 2000 บาท หัก BBL 2000 บาท” (ต้องมีคำว่า “หัก” + ชื่อบัญชี + ยอด)<br>รายรับ: “K Bank 10000 บาท” → ยึดยอดนี้เป็นรายรับ K Bank ของรอบนี้<br>หัวข้อ: พูดชื่อโปรเจกต์หรือสมุดโน๊ตนำหน้า เช่น “ทริปเชียงใหม่ จองที่พัก”<br>พูดชื่อลิสต์นำหน้าได้ เช่น “ด่วน ทำป้าย ต่อไป งานที่รอ ส่งรายงาน”<br>ถ้าไม่พูดชื่อลิสต์ จะเข้าช่อง “จดด่วน (รอแยก)” ให้มาย้ายทีหลังในแอป</div>
 </div>
 
 <script>
@@ -236,6 +236,16 @@ function pocketSlot(text){
   for(const [re,wd,wk] of R) if(re.test(t)) return {key: we?wk:wd, known:true};
   return {key: we ? 'ค่ากิน.Others' : 'ใช้จ่ายอื่นๆ.อื่นๆ', known:false};
 }
+/* แยกส่วน "หัก <บัญชี> <ยอด> บาท" ออกจากประโยค → {head, ded:{src, n}} ถ้าไม่ครบก็ไม่หัก */
+function splitDeduct(seg){
+  const s = moneyNormalize(seg);
+  const m = /หัก/.exec(s);
+  if(!m) return {head:s, ded:null};
+  const head = s.slice(0, m.index), tail = s.slice(m.index + m[0].length);
+  const src = srcIn(tail), money = findMoney(tail);
+  if(!src || !money || !(money.n>0)) return {head:s, ded:null};
+  return {head, ded:{src:src.k, n:money.n}};
+}
 /* คืนค่ารายจ่าย ถ้าประโยคนี้เป็นเรื่องเงิน ไม่งั้นคืน null */
 function pocketParse(seg){
   const s = moneyNormalize(seg);
@@ -293,7 +303,8 @@ const INC_SRC = [
   ['7-11',   /7\s*-?\s*11|7\s*-?\s*eleven|เซเว่น/i],
   ['BTS',    /bts|บี\s*ที\s*เอส|แรบบิท|rabbit/i],
   ['MRT',    /mrt|เอ็ม\s*อาร์\s*ที/i],
-  ['Cash',   /เงินสด|cash|แคช/i]
+  ['Cash',   /เงินสด|cash|แคช/i],
+  ['Others', /others/i]
 ];
 function incomeParse(seg){
   const s = moneyNormalize(seg);
@@ -505,6 +516,21 @@ function saveSpoken(text){
     }
   };
   for(const seg of segs){
+    /* รายจ่ายที่บอกบัญชีที่หัก เช่น "ค่าน้ำมัน 2000 บาท หัก BBL 2000 บาท" → เพิ่มรายจ่าย + หักยอดบัญชีนั้นเท่าที่พูดหลังคำว่า "หัก" */
+    const dd = splitDeduct(seg);
+    const dexp = dd.ded ? pocketParse(dd.head) : null;
+    if(dexp){
+      dexp.date = date;
+      ops.push({kind:'money', label:'💸 รายจ่าย', text:dexp.label + '  ' + dexp.n.toLocaleString('en-US') + ' ฿', id:newId(),
+        run:()=>pocketAdd(dexp, 1), undo:()=>pocketAdd(dexp, -1)});
+      const dOp = {src: dd.ded.src, n: dd.ded.n, month};
+      let prevD = null;
+      ops.push({kind:'money', label:'🏦 หักเงิน', text:dOp.src + '  −' + dOp.n.toLocaleString('en-US') + ' ฿', id:newId(),
+        run:async()=>{ const D = await pocketData(); const v = ((((D.m||{})[dOp.month]||{}).inc)||{})[dOp.src];
+                       prevD = v === undefined ? null : v; await pocketIncSet(dOp, (prevD || 0) - dOp.n); },
+        undo:()=>pocketIncSet(dOp, prevD)});
+      continue;
+    }
     const inc = incomeParse(seg);
     if(inc){
       inc.month = month;
