@@ -475,7 +475,15 @@ function writeOps(ops){
   $('qRetry').style.display = 'none';
   let fin = false;
   const slow = setTimeout(()=>{ if(!fin) setStatus('ยังรอส่งขึ้นระบบ (เน็ตช้า) — อย่าเพิ่งปิดหน้านี้'); }, 8000);
-  Promise.allSettled(ops.filter(o=>!o.done).map(o => o.run().then(()=>{ o.done = true; })))
+  /* ทำทีละรายการตามลำดับที่พูด: ไม่งั้นยอด "หัก" อาจอ่านค่ารายรับก่อนที่รายรับจะถูกบันทึก แล้วยอดติดลบ */
+  (async()=>{
+    const res = [];
+    for(const o of ops.filter(o=>!o.done)){
+      try{ await o.run(); o.done = true; res.push({status:'fulfilled'}); }
+      catch(reason){ res.push({status:'rejected', reason}); }
+    }
+    return res;
+  })()
     .then(res=>{
       fin = true; clearTimeout(slow);
       const bad = res.find(r=>r.status==='rejected');
@@ -527,7 +535,8 @@ function saveSpoken(text){
       let prevD = null;
       ops.push({kind:'money', label:'🏦 หักเงิน', text:dOp.src + '  −' + dOp.n.toLocaleString('en-US') + ' ฿', id:newId(),
         run:async()=>{ const D = await pocketData(); const v = ((((D.m||{})[dOp.month]||{}).inc)||{})[dOp.src];
-                       prevD = v === undefined ? null : v; await pocketIncSet(dOp, (prevD || 0) - dOp.n); },
+                       if(v === undefined || v === null) throw new Error('ยังไม่มียอดรายรับของ ' + dOp.src + ' ในรอบนี้ — พูดยอดรายรับก่อน แล้วค่อยพูดหักอีกครั้ง');
+                       prevD = v; await pocketIncSet(dOp, v - dOp.n); },
         undo:()=>pocketIncSet(dOp, prevD)});
       continue;
     }
