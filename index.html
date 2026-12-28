@@ -1556,6 +1556,17 @@ body.note-open{overflow:hidden;}
     <div style="margin-top:10px;font-size:0.76rem;">
       <a href="#" onclick="cleanupDuplicates();return false;" style="color:var(--ink-soft);">🧹 ลบรายการซ้ำ (เศษจากระบบเก่า)</a>
     </div>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px dashed var(--ink-soft);">
+      <h3 style="margin:0 0 4px;">📊 ส่งงานที่ค้างเข้า Google Sheet</h3>
+      <p style="font-size:0.78rem;margin:0 0 6px;">วางลิงก์ Web app ของ Apps Script และรหัสจากแท็บ Info ในชีต ระบบจะส่งงานที่ยังไม่เสร็จเข้าชีตทุกครั้งที่งานเปลี่ยน เว้นว่างไว้ = ไม่ส่ง</p>
+      <input id="sheetSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;margin:4px 0;font-size:0.78rem;border:none;border-radius:14px;padding:9px 12px;background:var(--surface);color:var(--ink);box-shadow:inset 4px 4px 8px var(--sh-dark), inset -4px -4px 8px var(--sh-light);">
+      <input id="sheetSyncKey" type="text" placeholder="รหัส (key) จากแท็บ Info" autocomplete="off" style="width:100%;margin:4px 0;font-size:0.78rem;border:none;border-radius:14px;padding:9px 12px;background:var(--surface);color:var(--ink);box-shadow:inset 4px 4px 8px var(--sh-dark), inset -4px -4px 8px var(--sh-light);">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+        <button class="add-btn" onclick="saveSheetSyncSettings()">บันทึก + ส่งตอนนี้</button>
+        <button class="add-btn" onclick="sendTasksToSheet(true)">📤 ส่งเข้าชีตตอนนี้</button>
+      </div>
+      <div class="ref" id="sheetSyncStatus" style="margin-top:6px;"></div>
+    </div>
   </div>
 </div>
 <!-- Voice input -->
@@ -2587,7 +2598,7 @@ function todayStr(){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 function loadTasks(){ try{ return JSON.parse(localStorage.getItem(LS_TASKS) || '[]') || []; }catch(e){ return []; } }
-function saveTasks(t){ try{ localStorage.setItem(LS_TASKS, JSON.stringify(t)); }catch(e){} }
+function saveTasks(t){ try{ localStorage.setItem(LS_TASKS, JSON.stringify(t)); }catch(e){} try{ scheduleSheetSync(); }catch(e){} }
 function loadProjects(){ try{ return JSON.parse(localStorage.getItem(LS_PROJECTS) || '[]') || []; }catch(e){ return []; } }
 function saveProjects(p){ try{ localStorage.setItem(LS_PROJECTS, JSON.stringify(p)); }catch(e){} }
 let _nid = 0;
@@ -4086,6 +4097,7 @@ function openSyncSettings(){
   const cfg = getFbConfig();
   document.getElementById('syncUrlInput').value = cfg ? JSON.stringify(cfg, null, 2) : '';
   updateSyncStatusDisplay();
+  try{ fillSheetSyncFields(); }catch(e){}
   document.getElementById('syncModalBg').classList.add('show');
 }
 function closeSyncModal(){ document.getElementById('syncModalBg').classList.remove('show'); }
@@ -4117,7 +4129,7 @@ function saveSyncUrl(){
 }
 function clearSyncUrl(){
   if(fbDb){
-    ['tasks','projects','notes','board','.info/connected'].forEach(p=>{ try{ fbDb.ref(p).off(); }catch(e){} });
+    ['tasks','projects','notes','board','settings/sheetSync','.info/connected'].forEach(p=>{ try{ fbDb.ref(p).off(); }catch(e){} });
     if(schedRef){ try{ schedRef.off(); }catch(e){} schedRef = null; schedBoundKey = null; }
   }
   fbApp = null; fbDb = null; tasksSynced = false; fbConnected = null; listenersOn = false;
@@ -4182,6 +4194,7 @@ function attachFirebaseListeners(){
   bindBoardSync();
   bindScheduleSync();
   bindNotesSync();
+  bindSheetSyncSettings();
 }
 
 function pushTaskToFirebase(task){
@@ -4191,6 +4204,123 @@ function pushTaskToFirebase(task){
     updateSyncStatusDisplay();
   });
 }
+/* ============================================================
+   ส่งงานที่ค้างเข้า Google Sheet (ให้ Claude อ่านสรุปงานทุกเช้า)
+   - ปิดอยู่จนกว่าจะใส่ลิงก์ Apps Script + รหัส (ไม่ใส่ = แอปทำงานเหมือนเดิมทุกอย่าง)
+   - ลิงก์/รหัสเก็บในเครื่อง และใน Firebase ที่ settings/sheetSync เพื่อให้ทุกเครื่องส่งได้
+   - ส่งเฉพาะช่องของงาน (ไม่ส่งค่า Firebase หรือข้อมูลอื่น)
+   ============================================================ */
+var SHEET_SYNC_LS = 'jd_sheet_sync';          // {url,key}
+var SHEET_SYNC_LAST = 'jd_sheet_sync_last';   // {hash,ts,ok,msg}
+var sheetSyncTimer = null, sheetSyncBusy = false, sheetSyncAgain = false;
+
+function getSheetSync(){
+  try{
+    var c = JSON.parse(localStorage.getItem(SHEET_SYNC_LS) || 'null');
+    if(c && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(c.url || '') && c.key) return c;
+  }catch(e){}
+  return null;
+}
+function sheetSyncLast(){ try{ return JSON.parse(localStorage.getItem(SHEET_SYNC_LAST) || 'null') || {}; }catch(e){ return {}; } }
+function setSheetSyncLast(o){ try{ localStorage.setItem(SHEET_SYNC_LAST, JSON.stringify(o)); }catch(e){} renderSheetSyncStatus(); }
+
+function sheetListName(g){
+  return ({inbox:'จดด่วน (รอแยก)', urgent:'URGENT', wait:'WAIT', today:'WAIT',
+           shopping:'BUYING (ของต้องซื้อ)', important:'IMPORTANT'})[g] || (g || '');
+}
+function sheetTaskRows(){
+  var today = todayStr();
+  return loadTasks()
+    .filter(function(t){ return t && t.id && t.text && t.status !== 'done' && !t.hidden; })
+    .map(function(t){
+      return {
+        id: String(t.id), text: String(t.text), list: sheetListName(t.group), group: t.group || '',
+        status: t.status || '', date: t.date || '', since: t.origDate || t.date || '',
+        overdueDays: t.origDate ? Math.max(0, Math.round((new Date(today) - new Date(t.origDate)) / 86400000)) : 0,
+        due: t.due || ''
+      };
+    });
+}
+function scheduleSheetSync(){
+  if(!getSheetSync()) return;
+  clearTimeout(sheetSyncTimer);
+  sheetSyncTimer = setTimeout(function(){ sendTasksToSheet(false); }, 4000);
+}
+async function sendTasksToSheet(manual){
+  var cfg = getSheetSync();
+  if(!cfg){ if(manual) showToast('ยังไม่ได้ใส่ลิงก์และรหัสของชีต'); return; }
+  // อย่าส่งสำเนาเก่าในเครื่องก่อนที่ Firebase จะส่งข้อมูลล่าสุดมา
+  if(typeof fbDb !== 'undefined' && fbDb && !tasksSynced){ if(manual) showToast('รอซิงก์ Firebase ก่อนนะ'); return; }
+  if(sheetSyncBusy){ sheetSyncAgain = true; return; }
+  var rows = sheetTaskRows();
+  var hash = JSON.stringify(rows);
+  var last = sheetSyncLast();
+  if(!manual && last.ok && last.hash === hash && Date.now() - (last.ts || 0) < 30 * 60000) return;
+  sheetSyncBusy = true;
+  try{
+    var res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({key: cfg.key, sentAt: new Date().toISOString(), today: todayStr(), tasks: rows})
+    });
+    var out = await res.json();
+    if(!out || !out.ok) throw new Error((out && out.error) || 'ชีตตอบกลับไม่ถูกต้อง');
+    setSheetSyncLast({hash: hash, ts: Date.now(), ok: true, msg: 'ส่งแล้ว ' + rows.length + ' งาน'});
+    if(manual) showToast('ส่งเข้าชีตแล้ว ' + rows.length + ' งาน');
+  }catch(e){
+    setSheetSyncLast({hash: '', ts: Date.now(), ok: false, msg: 'ส่งไม่สำเร็จ: ' + e.message});
+    if(manual) showToast('ส่งเข้าชีตไม่สำเร็จ: ' + e.message);
+  }finally{
+    sheetSyncBusy = false;
+    if(sheetSyncAgain){ sheetSyncAgain = false; scheduleSheetSync(); }
+  }
+}
+function renderSheetSyncStatus(){
+  var el = document.getElementById('sheetSyncStatus');
+  if(!el) return;
+  if(!getSheetSync()){ el.textContent = 'ยังไม่ได้ตั้งค่า (ไม่ส่งเข้าชีต)'; return; }
+  var l = sheetSyncLast();
+  el.textContent = l.ts ? (l.msg + ' · ' + new Date(l.ts).toLocaleString('th-TH')) : 'ตั้งค่าแล้ว ยังไม่เคยส่ง';
+}
+function fillSheetSyncFields(){
+  var c = getSheetSync() || {};
+  var u = document.getElementById('sheetSyncUrl'), k = document.getElementById('sheetSyncKey');
+  if(u) u.value = c.url || '';
+  if(k) k.value = c.key || '';
+  renderSheetSyncStatus();
+}
+function saveSheetSyncSettings(){
+  var url = (document.getElementById('sheetSyncUrl').value || '').trim();
+  var key = (document.getElementById('sheetSyncKey').value || '').trim();
+  if(!url && !key){
+    localStorage.removeItem(SHEET_SYNC_LS); localStorage.removeItem(SHEET_SYNC_LAST);
+    if(typeof fbDb !== 'undefined' && fbDb) fbDb.ref('settings/sheetSync').remove().catch(function(){});
+    renderSheetSyncStatus(); showToast('ปิดการส่งเข้าชีตแล้ว'); return;
+  }
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){ showToast('ลิงก์ต้องเป็น https://script.google.com/macros/s/.../exec'); return; }
+  if(!key){ showToast('ใส่รหัส (key) จากแท็บ Info ด้วยนะ'); return; }
+  localStorage.setItem(SHEET_SYNC_LS, JSON.stringify({url: url, key: key}));
+  if(typeof fbDb !== 'undefined' && fbDb) fbDb.ref('settings/sheetSync').set({url: url, key: key}).catch(function(){});
+  sendTasksToSheet(true);
+}
+function bindSheetSyncSettings(){
+  if(!fbDb) return;
+  fbDb.ref('settings/sheetSync').on('value', function(snap){
+    var v = snap.val();
+    if(v && v.url && v.key){
+      var cur = getSheetSync();
+      if(!cur || cur.url !== v.url || cur.key !== v.key){
+        localStorage.setItem(SHEET_SYNC_LS, JSON.stringify({url: v.url, key: v.key}));
+        scheduleSheetSync();
+      }
+    }
+    renderSheetSyncStatus();
+  }, function(){});
+}
+// ส่งรอบแรกหลังเปิดแอป (ถ้าตั้งค่าไว้) และตอนกลับมาเปิดแอปอีกครั้ง
+setTimeout(function(){ try{ scheduleSheetSync(); }catch(e){} }, 8000);
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible'){ try{ scheduleSheetSync(); }catch(e){} } });
+
 function removeTaskFromFirebase(id){
   if(!fbDb) return;
   fbDb.ref('tasks/'+id).remove();
