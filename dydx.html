@@ -903,6 +903,20 @@ $('#cmpGo').addEventListener('click', async () => {
   window.addEventListener('message', function(e){
     if (e.data && e.data.dydx === 'theme') document.body.classList.toggle('cream', e.data.mode === 'cream');
   });
+  // Inside the My Home Android app (WebView), blob downloads go to the phone's Download folder.
+  var HB = null; try { HB = window.HomeBridge || parent.HomeBridge || null; } catch (err) {}
+  if (HB && HB.saveFile) document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest && e.target.closest('a[download]');
+    if (!a || !/^(blob|data):/.test(a.href || '')) return;
+    e.preventDefault();
+    var name = a.getAttribute('download') || 'file';
+    fetch(a.href).then(function(r){ return r.blob(); }).then(function(b){ return new Promise(function(ok, bad){
+      var fr = new FileReader();
+      fr.onload = function(){ ok({ mime: b.type, b64: String(fr.result).split(',')[1] || '' }); };
+      fr.onerror = bad; fr.readAsDataURL(b);
+    }); }).then(function(f){ HB.saveFile(name, f.mime, f.b64); })
+      .catch(function(){ alert('บันทึกไฟล์ไม่สำเร็จ'); });
+  }, true);
   document.addEventListener('click', function(e){
     if (e.target.closest && e.target.closest('[data-dx-theme]'))
       setTimeout(function(){ parent.postMessage({ dydx: 'theme', mode: document.body.classList.contains('cream') ? 'cream' : 'dark' }, '*'); }, 0);
@@ -1999,6 +2013,20 @@ renderSigs();renderTpls();renderProps(true);updUI();
   window.addEventListener('message', function(e){
     if (e.data && e.data.dydx === 'theme') document.body.classList.toggle('cream', e.data.mode === 'cream');
   });
+  // Inside the My Home Android app (WebView), blob downloads go to the phone's Download folder.
+  var HB = null; try { HB = window.HomeBridge || parent.HomeBridge || null; } catch (err) {}
+  if (HB && HB.saveFile) document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest && e.target.closest('a[download]');
+    if (!a || !/^(blob|data):/.test(a.href || '')) return;
+    e.preventDefault();
+    var name = a.getAttribute('download') || 'file';
+    fetch(a.href).then(function(r){ return r.blob(); }).then(function(b){ return new Promise(function(ok, bad){
+      var fr = new FileReader();
+      fr.onload = function(){ ok({ mime: b.type, b64: String(fr.result).split(',')[1] || '' }); };
+      fr.onerror = bad; fr.readAsDataURL(b);
+    }); }).then(function(f){ HB.saveFile(name, f.mime, f.b64); })
+      .catch(function(){ alert('บันทึกไฟล์ไม่สำเร็จ'); });
+  }, true);
   document.addEventListener('click', function(e){
     if (e.target.closest && e.target.closest('[data-dx-theme]'))
       setTimeout(function(){ parent.postMessage({ dydx: 'theme', mode: document.body.classList.contains('cream') ? 'cream' : 'dark' }, '*'); }, 0);
@@ -2748,6 +2776,20 @@ checkDay();
   window.addEventListener('message', function(e){
     if (e.data && e.data.dydx === 'theme') document.body.classList.toggle('cream', e.data.mode === 'cream');
   });
+  // Inside the My Home Android app (WebView), blob downloads go to the phone's Download folder.
+  var HB = null; try { HB = window.HomeBridge || parent.HomeBridge || null; } catch (err) {}
+  if (HB && HB.saveFile) document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest && e.target.closest('a[download]');
+    if (!a || !/^(blob|data):/.test(a.href || '')) return;
+    e.preventDefault();
+    var name = a.getAttribute('download') || 'file';
+    fetch(a.href).then(function(r){ return r.blob(); }).then(function(b){ return new Promise(function(ok, bad){
+      var fr = new FileReader();
+      fr.onload = function(){ ok({ mime: b.type, b64: String(fr.result).split(',')[1] || '' }); };
+      fr.onerror = bad; fr.readAsDataURL(b);
+    }); }).then(function(f){ HB.saveFile(name, f.mime, f.b64); })
+      .catch(function(){ alert('บันทึกไฟล์ไม่สำเร็จ'); });
+  }, true);
   document.addEventListener('click', function(e){
     if (e.target.closest && e.target.closest('[data-dx-theme]'))
       setTimeout(function(){ parent.postMessage({ dydx: 'theme', mode: document.body.classList.contains('cream') ? 'cream' : 'dark' }, '*'); }, 0);
@@ -3632,6 +3674,20 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
   window.addEventListener('message', function(e){
     if (e.data && e.data.dydx === 'theme') document.body.classList.toggle('cream', e.data.mode === 'cream');
   });
+  // Inside the My Home Android app (WebView), blob downloads go to the phone's Download folder.
+  var HB = null; try { HB = window.HomeBridge || parent.HomeBridge || null; } catch (err) {}
+  if (HB && HB.saveFile) document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest && e.target.closest('a[download]');
+    if (!a || !/^(blob|data):/.test(a.href || '')) return;
+    e.preventDefault();
+    var name = a.getAttribute('download') || 'file';
+    fetch(a.href).then(function(r){ return r.blob(); }).then(function(b){ return new Promise(function(ok, bad){
+      var fr = new FileReader();
+      fr.onload = function(){ ok({ mime: b.type, b64: String(fr.result).split(',')[1] || '' }); };
+      fr.onerror = bad; fr.readAsDataURL(b);
+    }); }).then(function(f){ HB.saveFile(name, f.mime, f.b64); })
+      .catch(function(){ alert('บันทึกไฟล์ไม่สำเร็จ'); });
+  }, true);
   document.addEventListener('click', function(e){
     if (e.target.closest && e.target.closest('[data-dx-theme]'))
       setTimeout(function(){ parent.postMessage({ dydx: 'theme', mode: document.body.classList.contains('cream') ? 'cream' : 'dark' }, '*'); }, 0);
